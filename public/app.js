@@ -23,5 +23,5 @@ function render(){
  const simulate=document.querySelector('#simulate');if(simulate)simulate.onclick=()=>action('simulate',{session_id:selected});
  const input=document.querySelector('#videoFile');if(input)input.onchange=()=>{if(videoUrl)URL.revokeObjectURL(videoUrl);if(input.files[0]){videoUrl=URL.createObjectURL(input.files[0]);document.querySelector('#video').src=videoUrl;}};
 }
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{page=b.dataset.page;render();});
+document.querySelectorAll('nav button[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;render();});
 refresh().catch(e=>message(e.message));

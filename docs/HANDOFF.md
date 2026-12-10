@@ -35,3 +35,9 @@ Le commit 7e7947f est sur main distant. Le lot suivant ajoute mfa.js, les procé
 Prochaine action : auditer le journal de mutations métier et ajouter une recette de restauration de SQLite et de la clé MFA dans un répertoire temporaire. Pour préparer un essai de connexion sur une instance neuve, provisionner puis inscrire un compte de test via auth-admin.js sur un EXAMWATCH_DATA_DIR isolé. Le nouveau lot reste local jusqu'à autorisation de publication.
 
 Régression ML terminée : 2 tests de pipeline et 8 contrôles d'intégration réussis. Commandes de vérification : node --test tests/auth.test.js ; Python unittest discover -s tests ; ml/test_api.py ; ml/test_pipeline.py avec OpenCV.
+
+## Recette de sécurité
+
+dfb2639 est publié. Le lot local suivant corrige la collision des gestionnaires du menu dans public/app.js et ajoute tests/browser_mfa.cjs et tests/test_backup_restore.py. Le scénario Chrome et le scénario SQLite/clé MFA ont réussi sur bases temporaires. Le guide docs/security.md décrit les commandes, l'invalidation des sessions au moment de la restauration et la protection séparée de la clé.
+
+Prochaine action : étendre l'audit des mutations métier, la recette navigateur des examens et la CI, puis préparer un lot dédié. La publication du lot de recette reste soumise à autorisation.

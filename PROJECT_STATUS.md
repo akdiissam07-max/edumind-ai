@@ -74,3 +74,13 @@ Le socle d'authentification 7e7947f est publié. Le lot suivant ajoute le MFA TO
 Vérifications de ce lot : quatre tests unitaires d'authentification et 29 tests métier réussis. Aucune action menée sur les comptes de la base utilisateur. L'audit métier exhaustif, la validation navigateur et la recette de sauvegarde/restauration restent à faire.
 
 Régression ML après MFA : 2 tests de pipeline et 8 contrôles d'intégration HTTP/ML réussis, authentification effectuée avec un compte temporaire inscrit au MFA.
+
+### Recette de sauvegarde/restauration et du MFA
+
+Publication confirmée pour dfb2639. Le test Playwright sur Chrome a détecté que le menu remplaçait les gestionnaires de déconnexion et de révocation. Le sélecteur a été limité aux boutons de navigation, puis tout le parcours MFA a réussi sur une instance temporaire.
+
+Le test SQLite a réussi avec un instantané en ligne, contrôle d'intégrité, restauration des salles/examens/affectations, et restauration séparée de la clé. Il vérifie les refus d'une mauvaise clé, d'un cookie de la sauvegarde et d'un code utilisé, puis accepte une nouvelle connexion. Le test supprime les sessions de la copie restaurée avant mise en ligne. La base utilisateur et sa clé n'ont pas servi aux essais.
+
+Indicateurs concernés : qualité 4/6 après validation du test navigateur MFA et de la restauration, interface 4/7 après connexion et déconnexion dans Chrome, production 3/5 après recette de restauration isolée. La recette navigateur de tous les modules métier reste ouverte.
+
+Régression finale : 30 tests Python et 4 tests Node réussis, ainsi que le scénario automatisé Chrome.

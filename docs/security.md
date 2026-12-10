@@ -47,3 +47,21 @@ Les secrets TOTP sont chiffrés par AES-256-GCM. Le fichier local `auth-mfa.key`
 Le journal couvre l'inscription MFA, le remplacement hors ligne, les connexions et les révocations, sans stocker de codes TOTP ou de mots de passe. L'audit métier exhaustif, la limitation persistante, la recette navigateur et la procédure HTTPS restent à vérifier avant un pilote.
 
 Références : [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) et [recommandations OWASP sur la récupération de compte](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
+
+## Sauvegarde et restauration vérifiées
+
+Le test de restauration prend un instantané SQLite pendant que le serveur fictif répond, via l'API SQLite de sauvegarde en ligne. Il sauvegarde la clé MFA dans un emplacement séparé. En exploitation, coordonner l'instantané avec la copie de la clé pour exclure une rotation simultanée et protéger les deux copies par des droits d'accès appropriés.
+
+1. Restaurer l'instantané dans un répertoire isolé. Éviter de remplacer la base courante pendant que le service est ouvert.
+2. Vérifier que SQLite répond `ok` à `PRAGMA integrity_check` et que `PRAGMA foreign_key_check` est vide.
+3. Activer les clés étrangères dans la connexion SQLite puis supprimer les lignes de `auth_sessions` sur la **copie restaurée**. La suppression en cascade élimine les preuves MFA de ces sessions. Conserver les comptes et compteurs anti-rejeu.
+4. Remettre la clé correspondante sous le nom `auth-mfa.key` dans le répertoire restauré et vérifier la connexion avec un code frais avant toute remise en service.
+5. Si la clé est perdue ou incorrecte, la connexion privilégiée échoue. Prévoir une réinscription des comptes selon la procédure hors ligne et révoquer les sessions restaurées.
+
+Rejouer le test isolé sous Windows ou Linux :
+
+```powershell
+python -m unittest discover -s tests -p test_backup_restore.py -v
+```
+
+Le scénario Chrome utilise Playwright Core et Chrome déjà installé. Définir `EXAMWATCH_CHROME` sur l'exécutable Chrome et, si le paquet est installé hors du projet, `EXAMWATCH_PLAYWRIGHT` sur son répertoire absolu. L'exécution `node tests/browser_mfa.cjs` crée son propre serveur et son propre compte fictif. Elle vérifie les refus d'un code absent ou incorrect, la connexion, le cookie, la fermeture de toutes les sessions, le rejet d'un code réutilisé et la déconnexion simple.
