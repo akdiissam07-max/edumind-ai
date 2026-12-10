@@ -1,5 +1,7 @@
 # ExamWatch
 
+Le [benchmark OEP](docs/oep-benchmark.md) compare les quatre modèles sur des extraits webcam filmés. Il complète les tests synthétiques du laboratoire.
+
 Prototype local de surveillance d’examens et gestion des salles. Interface française, Node.js 24+ et SQLite intégré. Le laboratoire ML utilise Python 3.12, NumPy, scikit-learn et Pillow.
 
 ## Lancement
