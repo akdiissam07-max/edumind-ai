@@ -22,6 +22,11 @@ SPLITS = {'train': (1, 2, 3, 10, 11), 'validation': (12,), 'test': (13, 14, 15)}
 LABELS = ['hors_intervalle_annote', 'intervalle_annote']
 STEP = 2  # secondes
 MIN_ALERT_SAMPLES = 2
+VALIDATION_CANDIDATES = {
+    'knn': [{}, {'kneighborsclassifier__n_neighbors': 3}, {'kneighborsclassifier__n_neighbors': 11}],
+    'svm': [{}, {'svc__C': 0.1}, {'svc__C': 10}],
+    'arbre': [{}, {'max_depth': 3}, {'max_depth': 10}],
+}
 
 
 def seconds(value):
@@ -154,11 +159,30 @@ def timed_prediction(predict, inputs):
                        'mean_ms_per_image': elapsed * 1000 / len(inputs)}
 
 
+def tune_classical(train_x, train_y, validation_x, validation_y):
+    selected, trials = {}, {}
+    for name, candidates in VALIDATION_CANDIDATES.items():
+        best_f1 = -1
+        trials[name] = {'candidates': []}
+        for params in candidates:
+            candidate = classical_models(len(train_y))[name].set_params(**params)
+            candidate.fit(train_x, train_y)
+            prediction = candidate.predict(validation_x)
+            score = metrics(validation_y, prediction)['classification']['macro avg']['f1-score']
+            trials[name]['candidates'].append({'overrides': params, 'macro_f1': score})
+            if score > best_f1:
+                best_f1 = score
+                selected[name] = candidate
+                trials[name]['selected_overrides'] = params
+    return selected, trials
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('dataset', type=Path, help='Dossier OEP database')
     parser.add_argument('output', type=Path)
     parser.add_argument('--seconds', type=int, help='Limiter chaque vidéo à ses premières secondes')
+    parser.add_argument('--tune', action='store_true', help='Régler les modèles classiques sur la validation')
     for split, subjects in SPLITS.items():
         parser.add_argument(f'--{split}-subjects', type=int, nargs='+', default=subjects)
     args = parser.parse_args()
@@ -199,11 +223,18 @@ def main():
     x, y = sets['train']
     test_x, test_y = sets['test']
     fx, ft = features(x), features(test_x)
-    models = classical_models(len(y))
-    models['majoritaire'] = DummyClassifier(strategy='most_frequent')
+    if args.tune:
+        validation_x, validation_y = sets['validation']
+        models, trials = tune_classical(fx, y, features(validation_x), validation_y)
+        report['validation_search'] = {'criterion': 'macro_f1', 'models': trials}
+    else:
+        models = classical_models(len(y))
+        for model in models.values():
+            model.fit(fx, y)
+    models['majoritaire'] = DummyClassifier(strategy='most_frequent').fit(fx, y)
+    models['toujours_positif'] = DummyClassifier(strategy='constant', constant=1).fit(fx, y)
     predictions, latency = {}, {}
     for name, model in models.items():
-        model.fit(fx, y)
         predictions[name], latency[name] = timed_prediction(model.predict, ft)
     cnn = CNN(classes=2)
     # Balance only the training partition. Validation and test keep natural prevalence.
@@ -215,6 +246,7 @@ def main():
     ]))
     history = cnn.fit(x[indices], y[indices], sets['validation'])
     report['cnn_selected_epoch'] = min(history, key=lambda row: row['validation_loss'])['epoch']
+    report['cnn_validation_history'] = history
     predictions['cnn'], latency['cnn'] = timed_prediction(
         lambda frames: cnn.predict_proba(frames).argmax(axis=1), test_x
     )

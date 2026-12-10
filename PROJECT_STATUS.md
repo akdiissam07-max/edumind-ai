@@ -28,3 +28,6 @@ Voir [la reprise](docs/HANDOFF.md) pour les vérifications et les modifications 
 ## Reproduction OEP
 
 Sept AVI complets sont présents localement. L'essai reproduit les partitions historiques du sous-ensemble et évalue 950 images sur 31 min 38 s de vidéos de test. Le commit local 90315eb ajoute le rapport JSON, le graphique et les mesures d'événements, d'exposition négative et de latence. Les sujets 10 et 13 manquent au protocole à neuf participants. Le réglage d'hyperparamètres sur la validation et la vérification des conditions d'usage demeurent à réaliser.
+
+
+Le benchmark sur les neuf AVI OEP complets a été exécuté. Les résultats et critères de reproduction figurent dans docs/oep-full-benchmark.md. La généralisation à d’autres salles et le benchmark des trois classes du laboratoire restent à évaluer.

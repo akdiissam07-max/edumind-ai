@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="354" viewBox="0 0 900 354" role="img" aria-labelledby="title">
+<title id="title">OEP, rappel et fausses alertes sur trois examens complets</title>
+<rect width="900" height="354" fill="#f4f7fb"/>
+<g fill="#17233a" font-family="system-ui,sans-serif" font-size="15">
+<text x="24" y="35" font-weight="700" font-size="22">OEP · Trois examens complets réservés au test</text>
+<text x="210" y="73">Rappel des événements</text><text x="540" y="73">Fausses alertes par heure</text>
+<text x="24" y="109">KNN</text><rect x="210" y="94" width="157.1" height="18" fill="#285caf"/><text x="377.1" y="108">71.4%</text><rect x="540" y="94" width="216.0" height="18" fill="#285caf"/><text x="766.0" y="108">48.28</text>
+<text x="24" y="147">SVM</text><rect x="210" y="132" width="220.0" height="18" fill="#285caf"/><text x="440.0" y="146">100.0%</text><rect x="540" y="132" width="0.0" height="18" fill="#285caf"/><text x="550.0" y="146">0.00</text>
+<text x="24" y="185">CART</text><rect x="210" y="170" width="184.1" height="18" fill="#285caf"/><text x="404.1" y="184">83.7%</text><rect x="540" y="170" width="240.0" height="18" fill="#285caf"/><text x="790.0" y="184">53.65</text>
+<text x="24" y="223">CNN</text><rect x="210" y="208" width="80.8" height="18" fill="#285caf"/><text x="300.8" y="222">36.7%</text><rect x="540" y="208" width="28.8" height="18" fill="#285caf"/><text x="578.8" y="222">6.44</text>
+<text x="24" y="261">Majoritaire</text><rect x="210" y="246" width="0.0" height="18" fill="#60728c"/><text x="220.0" y="260">0.0%</text><rect x="540" y="246" width="0.0" height="18" fill="#60728c"/><text x="550.0" y="260">0.00</text>
+<text x="24" y="299">Toujours positif</text><rect x="210" y="284" width="220.0" height="18" fill="#60728c"/><text x="440.0" y="298">100.0%</text><rect x="540" y="284" width="0.0" height="18" fill="#60728c"/><text x="550.0" y="298">0.00</text>
+</g></svg>
