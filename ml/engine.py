@@ -81,6 +81,14 @@ def add_sample(b):
     return status()
 
 
+def classical_models(sample_count):
+    return {
+        'knn': make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=min(5, sample_count), weights='distance')),
+        'svm': make_pipeline(StandardScaler(), SVC(C=1, kernel='rbf', class_weight='balanced')),
+        'arbre': DecisionTreeClassifier(max_depth=6, min_samples_leaf=2, class_weight='balanced', random_state=42),
+    }
+
+
 def train():
     rows = manifest()
     sets = {}
@@ -97,11 +105,7 @@ def train():
     out.mkdir(parents=True)
     x, y = sets['train']
     fx = features(x)
-    models = {
-        'knn': make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=min(5, len(y)), weights='distance')),
-        'svm': make_pipeline(StandardScaler(), SVC(C=1, kernel='rbf', class_weight='balanced')),
-        'arbre': DecisionTreeClassifier(max_depth=6, min_samples_leaf=2, class_weight='balanced', random_state=42),
-    }
+    models = classical_models(len(y))
     report = {'run': run, 'created': time.time(), 'labels': LABELS, 'scope': 'Classification expérimentale de la région sélectionnée ; aucune preuve de triche.', 'groups': {k: sorted(v) for k, v in groups.items()}, 'samples': {k: len(v[1]) for k,v in sets.items()}, 'models': {}}
     test_x, test_y = sets['test']
     for name, model in models.items():
