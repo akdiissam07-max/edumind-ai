@@ -1,52 +1,70 @@
 # ExamWatch
 
-Le [benchmark OEP](docs/oep-benchmark.md) compare les quatre modèles sur des extraits webcam filmés. Il complète les tests synthétiques du laboratoire.
+**Prototype intelligent de surveillance des examens et de gestion des salles.**
 
-Prototype local de surveillance d’examens et gestion des salles. Interface française, Node.js 24+ et SQLite intégré. Le laboratoire ML utilise Python 3.12, NumPy, scikit-learn et Pillow.
+ExamWatch assiste le surveillant en signalant des événements expérimentaux à vérifier. Une prédiction ne constitue jamais une preuve de fraude.
 
-## Lancement
+## Fonctionnalités
 
-`npm start` puis http://localhost:3100. Le serveur écoute uniquement sur la machine locale. Les données persistent dans `data/examwatch.sqlite`, exclu de Git.
+- Gestion des salles, capacités, examens, créneaux et affectations.
+- Lecture de vidéos locales et sélection manuelle d'une région contenant un étudiant.
+- Annotation d'images, entraînement et comparaison de quatre modèles ML.
+- Enregistrement des alertes expérimentales et examen humain.
 
-Pour le ML : `python -m venv .venv`, puis `.venv\Scripts\python -m pip install -r ml/requirements.txt`. Un autre interpréteur peut être sélectionné par la variable `EXAMWATCH_PYTHON`. Sur cette machine, un interpréteur existant compatible est indiqué dans `data/runtime.json` (configuration locale ignorée par Git). Aucun changement des protections Windows n’est nécessaire. La bibliothèque scikit-learn 1.10 téléchargée a été bloquée par le contrôle d’application Windows ; les tests ont utilisé la version 1.5.2 déjà installée dans Orange.
+## Architecture
 
-Si le port est occupé : `./start.ps1 -Port 3102`. L’instance de développement ML de cette livraison écoute sur http://localhost:3102.
+```mermaid
+flowchart LR
+ U[Utilisateurs] --> W[Interface HTML CSS JavaScript]
+ V[Vidéo locale] --> W
+ W <-->|HTTP local| A[API Node.js 24+]
+ A <--> D[(SQLite)]
+ A <--> B[ml-bridge.js]
+ B <--> P[Moteur Python 3.12]
+ P <--> F[Annotations et modèles locaux]
+ P --> M[KNN / SVM / CART / CNN]
+ A --> W
+ W --> H[Vérification humaine]
+```
 
-## Parcours disponible
+![Illustration conceptuelle de l’architecture](docs/images/architecture-illustrative.png)
 
-1. Créer une salle (30 places minimum pour les 28 étudiants fictifs).
-2. Réserver un examen avec début et fin. Les chevauchements dans une même salle sont refusés ; des créneaux adjacents sont autorisés.
-3. Affecter les étudiants et consulter les places. Une capacité insuffisante est refusée.
-4. Lire une vidéo locale ; créer une alerte **simulée** associée à la session.
-5. Examiner ou écarter l’alerte. La décision persiste dans SQLite.
+L'illustration est indicative : Express et les connexions directes entre Python et SQLite ou entre SQLite et le stockage de fichiers ne sont pas établis par les sources. Le schéma Mermaid ci-dessus fait référence. Les rôles sont fonctionnels, sans authentification actuellement.
 
-## Limites explicites
+## Technologies
 
-Les quatre algorithmes et leur entraînement sont implémentés et testés techniquement. Aucun poids entraîné sur des examens n’est livré ou activé. Sans corpus annoté et entraînement réussi, la prédiction est refusée. Les tests synthétiques ne constituent pas une mesure de détection de triche. Pas de reconnaissance faciale, de localisation automatique des étudiants ni d’authentification : prototype local uniquement. Le nom d’une caméra est un inventaire, pas une connexion au flux.
+| Couche | Technologies |
+|---|---|
+| Frontend | HTML, CSS, JavaScript |
+| Backend | Node.js 24+, API HTTP locale |
+| Persistance | SQLite |
+| IA | Python 3.12, NumPy, scikit-learn, Pillow |
+| Benchmark vidéo | OpenCV |
+| Versionnement | Git |
 
-La vidéo est décodée dans le navigateur. Les régions sélectionnées (images) sont envoyées au serveur local : les annotations persistent dans `data/ml`, les images d’inférence ne sont pas conservées. Les résultats et alertes expérimentales persistent dans SQLite. Ni vidéos, ni images, ni modèles locaux ne sont publiés sur GitHub.
+## Démarrage local
 
-## Laboratoire ML
+Depuis le dépôt applicatif existant :
 
-1. Ouvrir « Laboratoire ML · Vidéo » et charger une vidéo autorisée.
-2. Définir une région contenant un seul étudiant, vérifier l’aperçu.
-3. Annoter des images dans trois classes : aucun comportement ciblé, téléphone visible, orientation latérale. Conserver toutes les vidéos d’une même personne dans un seul groupe et une seule partition.
-4. Constituer entraînement, validation et test indépendants. Le moteur rejette les groupes partagés, une même vidéo dans plusieurs partitions et les doublons exacts.
-5. Entraîner : KNN standardisé, SVM RBF standardisé, arbre CART limité en profondeur, CNN entraîné depuis zéro. Les quatre modèles partagent exactement les mêmes partitions. La validation choisit l’époque du CNN ; le test ne pilote pas l’entraînement.
-6. Consulter précision, rappel, F1 macro. Puis analyser un extrait (maximum 30 images, 1 image/seconde), exporter son JSON et vérifier les alertes.
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r ml/requirements.txt
+$env:EXAMWATCH_PYTHON = (Resolve-Path .venv\Scripts\python.exe).Path
+npm start
+```
 
-Le minimum technique de 5/2/2 images par classe n’est PAS une taille suffisante pour un modèle fiable. Les résultats dépendent du corpus, de la salle, du cadrage, de la lumière et de la résolution. Un regard latéral ne prouve pas une triche. La classification porte sur une image isolée, sans raisonnement temporel ni identification biométrique.
+Ouvrir http://localhost:3100. Si le port est occupé : `./start.ps1 -Port 3102`. Ne pas désactiver les protections Windows en cas de blocage d'une dépendance.
 
-## Tests et analyse en ligne de commande
+## Documentation
 
-Installer `ml/requirements-test.txt` pour OpenCV, puis lancer `python ml/test_pipeline.py` et `python ml/test_api.py`. Les tests utilisent un répertoire temporaire et n’activent jamais leurs modèles artificiels dans l’application.
+- [Diagrammes UML](docs/uml.md)
+- [Architecture et fonctionnement](docs/architecture.md)
+- [Évaluation scientifique](docs/evaluation.md)
+- [Limites, sécurité et feuille de route](docs/roadmap.md)
+- [Fiche technique Word](docs/ExamWatch_Fiche_technique.docx)
 
-Après entraînement sur vos données : `python ml/video_cli.py video.mp4 --model svm --output rapport.json`. Les options `--roi X Y W H` utilisent des coordonnées normalisées de 0 à 1 ; `--interval` contrôle l’intervalle en secondes. La commande refuse de fonctionner sans modèles entraînés.
+## Statut
 
-Les résultats techniques sont dans `docs/ml-test-results.json` et `docs/ml-api-test-results.json`. Le navigateur de test intégré était indisponible : aucune validation visuelle automatisée du nouvel écran n’est revendiquée.
+Prototype local. Aucun modèle entraîné sur des examens n'est livré ou activé selon le README source. Pas de flux caméra direct, de reconnaissance faciale, de localisation automatique des étudiants ni d'authentification. Les résultats sont préliminaires. Licence du projet et droits de redistribution des données à confirmer avant publication.
 
-## Prochaines étapes ML
-
-Le [pilote binaire OEP](docs/oep-benchmark.md) évalue les quatre algorithmes sur des participants réservés au test. Il reste à mesurer les fausses alertes par heure sur des examens complets et à évaluer les trois classes du laboratoire sur un corpus annoté adapté.
-
-Voir `docs/conception.md` pour les classes et sources, et `docs/ml-design.md` pour le pipeline.
+Documentation établie à partir du README, du journal Git et du rapport de benchmark communiqués le 10 décembre 2026 (commit de référence `2d34a43`, avec travaux locaux non commités). Aucun audit indépendant du code ni exécution des tests n'a été réalisé pour ce pack.
