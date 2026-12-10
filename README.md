@@ -47,6 +47,6 @@ Les résultats techniques sont dans `docs/ml-test-results.json` et `docs/ml-api-
 
 ## Prochaines étapes ML
 
-Obtenir un corpus autorisé avec annotations ; entraîner sur des vidéos d’examens, mesurer la généralisation sur des personnes et salles distinctes ainsi que les fausses alertes par heure. Le corpus public Mendeley mjrfmvsh7d/1 (CC BY 4.0 selon sa fiche) a été trouvé, mais le téléchargement des fichiers a renvoyé une vérification Cloudflare. Aucun fichier de ce corpus n’a été utilisé, ni aucune vidéo réelle évaluée dans cette livraison.
+Le [pilote binaire OEP](docs/oep-benchmark.md) évalue les quatre algorithmes sur des participants réservés au test. Il reste à mesurer les fausses alertes par heure sur des examens complets et à évaluer les trois classes du laboratoire sur un corpus annoté adapté.
 
 Voir `docs/conception.md` pour les classes et sources, et `docs/ml-design.md` pour le pipeline.

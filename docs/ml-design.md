@@ -44,6 +44,6 @@ Les opérations ML sont sérialisées dans le serveur. Les artefacts locaux ne s
 - Trois vidéos synthétiques MJPEG : 30 images décodées, 120 prédictions.
 - Refus de fuite entre groupes/vidéos et refus des doublons.
 - Tests HTTP isolés : annotation, entraînement, inférence, persistance des alertes, refus sans modèles.
-- Aucun résultat sur examens réels : accès aux fichiers du corpus encore bloqué.
+- [Évaluation pilote binaire OEP](oep-benchmark.md) sur des extraits webcam, avec partitions séparées par participant.
 
 Source envisagée, non utilisée : Sucianna Ghadati Rabiha (2024), *Cheating Scenario Dataset in Online Exam*, version 1, DOI 10.17632/mjrfmvsh7d.1, https://data.mendeley.com/datasets/mjrfmvsh7d/1 . La fiche annonce 3 sujets et des classes de posture/regard ; elle ne valide pas notre classe téléphone. Une correspondance d’annotations documentée ou un autre corpus sera nécessaire avant entraînement réel.

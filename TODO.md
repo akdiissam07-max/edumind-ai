@@ -9,9 +9,10 @@
 - [x] API d’entraînement et d’inférence ; résultats persistants.
 - [x] Tests numériques CNN et tests sur trois vidéos synthétiques.
 - [x] Test HTTP complet sur données synthétiques isolées.
-- [ ] Obtenir les fichiers d’un corpus d’examens autorisé (téléchargement Mendeley bloqué par Cloudflare).
-- [ ] Vérifier et harmoniser les classes du corpus ; assurer séparation par personne/salle.
-- [ ] Entraîner et évaluer sur vidéos réelles, mesurer les fausses alertes par heure.
+- [x] Obtenir des extraits webcam OEP avec leurs annotations.
+- [x] Entraîner et tester les quatre modèles sur des extraits OEP avec séparation par participant.
+- [ ] Mesurer les fausses alertes par heure sur des examens complets et évaluer la généralisation à d’autres salles.
+- [ ] Évaluer les trois classes du laboratoire sur un corpus annoté adapté.
 - [ ] Valider visuellement le laboratoire dans un navigateur (outil navigateur indisponible pendant cette session).
 - [ ] Localisation automatique des personnes / suivi temporel, si requis après la référence de classification.
 
