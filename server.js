@@ -2,14 +2,17 @@ const http=require('node:http');
 const fs=require('node:fs');
 const path=require('node:path');
 const {DatabaseSync}=require('node:sqlite');
-fs.mkdirSync(path.join(__dirname,'data'),{recursive:true});
-const db=new DatabaseSync(path.join(__dirname,'data','examwatch.sqlite'));
+const ml=require('./ml-bridge');
+const dataDir=process.env.EXAMWATCH_DATA_DIR||path.join(__dirname,'data');
+fs.mkdirSync(dataDir,{recursive:true});
+const db=new DatabaseSync(path.join(dataDir,'examwatch.sqlite'));
 db.exec(`PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS rooms(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,capacity INTEGER NOT NULL CHECK(capacity>0),camera TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS sessions(id INTEGER PRIMARY KEY,room_id INTEGER REFERENCES rooms(id),subject TEXT NOT NULL,start TEXT NOT NULL,end TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS students(id INTEGER PRIMARY KEY,first_name TEXT NOT NULL,last_name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS assignments(session_id INTEGER REFERENCES sessions(id),student_id INTEGER REFERENCES students(id),seat INTEGER NOT NULL,PRIMARY KEY(session_id,student_id),UNIQUE(session_id,seat));
 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,session_id INTEGER REFERENCES sessions(id),label TEXT NOT NULL,source TEXT NOT NULL,created TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'À vérifier');`);
+db.exec('CREATE TABLE IF NOT EXISTS analyses(id INTEGER PRIMARY KEY,session_id INTEGER REFERENCES sessions(id),model TEXT NOT NULL,result TEXT NOT NULL,created TEXT NOT NULL)');
 if(!db.prepare('SELECT id FROM rooms LIMIT 1').get()){
  for(const r of [['Atlas',30,'Caméra A'],['Andalous',24,'Caméra B'],['Rabat',40,'Caméra C']]) db.prepare('INSERT INTO rooms(name,capacity,camera) VALUES(?,?,?)').run(...r);
  for(let i=1;i<=28;i++) db.prepare('INSERT INTO students(first_name,last_name) VALUES(?,?)').run('Étudiant',`Démo ${String(i).padStart(2,'0')}`);
@@ -19,10 +22,24 @@ const valid=(condition,message)=>{if(!condition)throw Error(message);};
 http.createServer(async(req,res)=>{
  try{
  const url=new URL(req.url,'http://localhost');
+ if(url.pathname==='/api/ml/status'&&req.method==='GET')return send(res,200,await ml.run({op:'status'}));
  if(url.pathname==='/api/state'&&req.method==='GET')return send(res,200,Object.fromEntries(['rooms','sessions','students','assignments','events'].map(t=>[t,db.prepare(`SELECT * FROM ${t}`).all()])));
  if(req.method==='POST'&&url.pathname.startsWith('/api/')){
   valid(!req.headers.origin||req.headers.origin===`http://${req.headers.host}`,'Origine non autorisée');
-  let raw='';for await(const chunk of req){raw+=chunk;valid(raw.length<=32000,'Requête trop volumineuse');}const b=JSON.parse(raw);
+  let raw='';for await(const chunk of req){raw+=chunk;valid(raw.length<=(url.pathname.startsWith('/api/ml/')?8_000_000:32000),'Requête trop volumineuse');}const b=JSON.parse(raw);
+  if(url.pathname.startsWith('/api/ml/')){
+   const op=url.pathname.split('/').pop();valid(['sample','train','predict'].includes(op),'Route ML inconnue');
+   if(op==='predict')valid(db.prepare('SELECT id FROM sessions WHERE id=?').get(b.session_id),'Session inexistante');
+   const result=await ml.run({...b,op});
+   if(op==='predict'){
+    const created=new Date().toISOString();
+    const record=db.prepare('INSERT INTO analyses(session_id,model,result,created) VALUES(?,?,?,?)').run(b.session_id,b.model,JSON.stringify(result),created);
+    result.analysis_id=Number(record.lastInsertRowid);
+    const labels=[...new Set(result.predictions.filter(p=>p.label!=='normal').map(p=>p.label))];
+    for(const label of labels)db.prepare('INSERT INTO events(session_id,label,source,created) VALUES(?,?,?,?)').run(b.session_id,`${label} · analyse ${result.analysis_id} · ${b.model} · expérimental`,'ml_experimental',created);
+   }
+   return send(res,200,result);
+  }
   if(url.pathname==='/api/rooms'){
    valid(typeof b.name==='string'&&b.name.trim().length>0&&b.name.length<100,'Nom de salle requis');valid(Number.isInteger(b.capacity)&&b.capacity>0&&b.capacity<=1000,'Capacité : 1 à 1000');
    db.prepare('INSERT INTO rooms(name,capacity,camera) VALUES(?,?,?)').run(b.name.trim(),b.capacity,String(b.camera||'').slice(0,100));
@@ -46,7 +63,7 @@ http.createServer(async(req,res)=>{
   }else return send(res,404,{error:'Route inconnue'});
   return send(res,200,{ok:true});
  }
- const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
+ const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
  res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff'});res.end(fs.readFileSync(path.join(__dirname,'public',name)));
  }catch(e){send(res,400,{error:e.message.includes('UNIQUE')?'Ce nom existe déjà':e.message});}
-}).listen(Number(process.env.PORT||3100),'127.0.0.1',()=>console.log('ExamWatch : http://localhost:3100'));
+}).listen(Number(process.env.PORT||3100),'127.0.0.1',()=>console.log('ExamWatch : http://localhost:'+(process.env.PORT||3100)));
