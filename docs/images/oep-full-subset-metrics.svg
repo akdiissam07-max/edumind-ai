@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="320" viewBox="0 0 840 320" role="img" aria-label="Comparaison du rappel événementiel et des fausses alertes par heure">
+<rect width="840" height="320" fill="#f6f8fb"/>
+<g font-family="system-ui,sans-serif" font-size="15" fill="#17233a">
+<text x="25" y="32" font-size="20" font-weight="700">OEP · Deux examens complets réservés au test</text>
+<text x="200" y="69">Rappel événementiel (%)</text><text x="520" y="69">Fausses alertes par heure</text>
+<text x="25" y="114">KNN</text><rect x="200" y="100" width="124.3" height="18" fill="#2869c0"/><text x="334.3" y="114">56.5%</text><rect x="520" y="100" width="75.1" height="18" fill="#2869c0"/><text x="605.1" y="114">34.15</text>
+<text x="25" y="153">SVM</text><rect x="200" y="139" width="220.0" height="18" fill="#2869c0"/><text x="430.0" y="153">100.0%</text><rect x="520" y="139" width="0.0" height="18" fill="#2869c0"/><text x="530.0" y="153">0.00</text>
+<text x="25" y="192">CART</text><rect x="200" y="178" width="76.5" height="18" fill="#2869c0"/><text x="286.5" y="192">34.8%</text><rect x="520" y="178" width="179.5" height="18" fill="#2869c0"/><text x="709.5" y="192">81.57</text>
+<text x="25" y="231">Majoritaire</text><rect x="200" y="217" width="0.0" height="18" fill="#66758c"/><text x="210.0" y="231">0.0%</text><rect x="520" y="217" width="0.0" height="18" fill="#66758c"/><text x="530.0" y="231">0.00</text>
+<text x="25" y="270">CNN</text><rect x="200" y="256" width="28.7" height="18" fill="#2869c0"/><text x="238.7" y="270">13.0%</text><rect x="520" y="256" width="8.3" height="18" fill="#2869c0"/><text x="538.3" y="270">3.79</text>
+</g></svg>

@@ -8,12 +8,13 @@ import struct
 import tempfile
 import zlib
 from pathlib import Path
+from time import perf_counter
 
 import cv2
 import numpy as np
 import sklearn
 from sklearn.dummy import DummyClassifier
-from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.metrics import balanced_accuracy_score, classification_report, confusion_matrix
 
 from engine import CNN, features, classical_models
 
@@ -115,6 +116,7 @@ def metrics(truth, predicted):
         'classification': classification_report(
             truth, predicted, labels=[0, 1], target_names=LABELS, output_dict=True, zero_division=0
         ),
+        'balanced_accuracy': balanced_accuracy_score(truth, predicted),
         'confusion_matrix': confusion_matrix(truth, predicted, labels=[0, 1]).tolist(),
     }
 
@@ -124,10 +126,32 @@ def alerts(truth, predicted, duration_seconds):
     edges = np.flatnonzero(np.diff(np.r_[0, predicted, 0]))
     segments = [(start, end) for start, end in zip(edges[::2], edges[1::2])
                 if end - start >= MIN_ALERT_SAMPLES]
-    false_count = sum(not truth[start:end].any() for start, end in segments)
-    return {'alerts': len(segments), 'false_alerts': false_count,
-            'duration_seconds': duration_seconds,
-            'false_alerts_per_hour': false_count * 3600 / duration_seconds}
+    false_segments = [(start, end) for start, end in segments if not truth[start:end].any()]
+    accepted = np.zeros(len(truth), dtype=bool)
+    for start, end in segments:
+        accepted[start:end] = True
+    reference_edges = np.flatnonzero(np.diff(np.r_[0, truth, 0]))
+    reference = list(zip(reference_edges[::2], reference_edges[1::2]))
+    found = sum(accepted[start:end].any() for start, end in reference)
+    weights = np.minimum(STEP, np.maximum(0, duration_seconds - np.arange(len(truth)) * STEP))
+    return {
+        'alerts': len(segments), 'false_alerts': len(false_segments),
+        'duration_seconds': duration_seconds,
+        'false_alerts_per_hour': len(false_segments) * 3600 / duration_seconds,
+        'false_alert_seconds': float(sum(weights[start:end].sum() for start, end in false_segments)),
+        'negative_seconds_under_alert': float(weights[accepted & (truth == 0)].sum()),
+        'reference_events': len(reference), 'detected_reference_events': int(found),
+        'event_recall': found / len(reference) if reference else None,
+    }
+
+
+def timed_prediction(predict, inputs):
+    predict(inputs[:1])
+    started = perf_counter()
+    predicted = predict(inputs)
+    elapsed = perf_counter() - started
+    return predicted, {'batch_images': len(inputs), 'batch_ms': elapsed * 1000,
+                       'mean_ms_per_image': elapsed * 1000 / len(inputs)}
 
 
 def main():
@@ -135,9 +159,15 @@ def main():
     parser.add_argument('dataset', type=Path, help='Dossier OEP database')
     parser.add_argument('output', type=Path)
     parser.add_argument('--seconds', type=int, help='Limiter chaque vidéo à ses premières secondes')
+    for split, subjects in SPLITS.items():
+        parser.add_argument(f'--{split}-subjects', type=int, nargs='+', default=subjects)
     args = parser.parse_args()
     if args.seconds is not None and args.seconds < STEP:
         parser.error('--seconds doit être supérieur ou égal à 2')
+    splits = {split: getattr(args, f'{split}_subjects') for split in SPLITS}
+    subject_ids = [n for ids in splits.values() for n in ids]
+    if len(set(subject_ids)) != len(subject_ids) or not all(1 <= n <= 24 for n in subject_ids):
+        parser.error('Les identifiants OEP doivent être distincts et compris entre 1 et 24')
     cv2.setNumThreads(1)
     report = {
         'dataset': 'MSU OEP, Kaggle v1', 'task': 'classification binaire par image',
@@ -153,7 +183,7 @@ def main():
     fingerprints = set()
     with tempfile.TemporaryDirectory() as directory:
         clips_by_split = {split: [decode(args.dataset / f'subject{n}', args.seconds, Path(directory))
-                                 for n in subjects] for split, subjects in SPLITS.items()}
+                                 for n in subjects] for split, subjects in splits.items()}
     for split, clips in clips_by_split.items():
         x, y, info = zip(*clips)
         for clip in info:
@@ -171,10 +201,10 @@ def main():
     fx, ft = features(x), features(test_x)
     models = classical_models(len(y))
     models['majoritaire'] = DummyClassifier(strategy='most_frequent')
-    predictions = {}
+    predictions, latency = {}, {}
     for name, model in models.items():
         model.fit(fx, y)
-        predictions[name] = model.predict(ft)
+        predictions[name], latency[name] = timed_prediction(model.predict, ft)
     cnn = CNN(classes=2)
     # Balance only the training partition. Validation and test keep natural prevalence.
     rng = np.random.default_rng(42)
@@ -185,9 +215,12 @@ def main():
     ]))
     history = cnn.fit(x[indices], y[indices], sets['validation'])
     report['cnn_selected_epoch'] = min(history, key=lambda row: row['validation_loss'])['epoch']
-    predictions['cnn'] = cnn.predict_proba(test_x).argmax(axis=1)
+    predictions['cnn'], latency['cnn'] = timed_prediction(
+        lambda frames: cnn.predict_proba(frames).argmax(axis=1), test_x
+    )
     for name, predicted in predictions.items():
         result = metrics(test_y, predicted)
+        result['inference_latency'] = latency[name]
         result['by_test_video'] = {}
         offset = 0
         for video in report['partitions']['test']:
@@ -204,6 +237,12 @@ def main():
             'alerts': sum(clip['alerts'] for clip in per_video), 'false_alerts': false_count,
             'duration_seconds': duration, 'false_alerts_per_hour': false_count * 3600 / duration,
         }
+        summary = result['alert_metrics']
+        for field in ('false_alert_seconds', 'negative_seconds_under_alert',
+                      'reference_events', 'detected_reference_events'):
+            summary[field] = sum(clip[field] for clip in per_video)
+        summary['event_recall'] = (summary['detected_reference_events'] / summary['reference_events']
+                                   if summary['reference_events'] else None)
         report['models'][name] = result
         print(name, result['classification']['macro avg']['f1-score'], flush=True)
     args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
