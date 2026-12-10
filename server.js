@@ -6,16 +6,67 @@ const ml=require('./ml-bridge');
 const dataDir=process.env.EXAMWATCH_DATA_DIR||path.join(__dirname,'data');
 fs.mkdirSync(dataDir,{recursive:true});
 const db=new DatabaseSync(path.join(dataDir,'examwatch.sqlite'));
-db.exec(`PRAGMA foreign_keys=ON;
+db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000');
+db.exec('BEGIN IMMEDIATE');
+
+try {
+ const legacySchema = db.prepare(
+  "SELECT 1 FROM sqlite_master WHERE type='table' AND name IN ('rooms','students','sessions','assignments','events','analyses') LIMIT 1"
+ ).get();
+ db.exec(`
 CREATE TABLE IF NOT EXISTS rooms(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,capacity INTEGER NOT NULL CHECK(capacity>0),camera TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS sessions(id INTEGER PRIMARY KEY,room_id INTEGER REFERENCES rooms(id),subject TEXT NOT NULL,start TEXT NOT NULL,end TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS students(id INTEGER PRIMARY KEY,first_name TEXT NOT NULL,last_name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS assignments(session_id INTEGER REFERENCES sessions(id),student_id INTEGER REFERENCES students(id),seat INTEGER NOT NULL,PRIMARY KEY(session_id,student_id),UNIQUE(session_id,seat));
 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,session_id INTEGER REFERENCES sessions(id),label TEXT NOT NULL,source TEXT NOT NULL,created TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'À vérifier');`);
 db.exec('CREATE TABLE IF NOT EXISTS analyses(id INTEGER PRIMARY KEY,session_id INTEGER REFERENCES sessions(id),model TEXT NOT NULL,result TEXT NOT NULL,created TEXT NOT NULL)');
-if(!db.prepare('SELECT id FROM rooms LIMIT 1').get()){
- for(const r of [['Atlas',30,'Caméra A'],['Andalous',24,'Caméra B'],['Rabat',40,'Caméra C']]) db.prepare('INSERT INTO rooms(name,capacity,camera) VALUES(?,?,?)').run(...r);
- for(let i=1;i<=28;i++) db.prepare('INSERT INTO students(first_name,last_name) VALUES(?,?)').run('Étudiant',`Démo ${String(i).padStart(2,'0')}`);
+db.exec(`
+    CREATE TABLE IF NOT EXISTS app_metadata (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    )
+`);
+
+    const initialized = db.prepare(
+        'SELECT value FROM app_metadata WHERE key = ?'
+    ).get('demo_seed_initialized');
+
+    if (!initialized) {
+        if (!legacySchema) {
+            const insertRoom = db.prepare(
+                'INSERT INTO rooms(name,capacity,camera) VALUES(?,?,?)'
+            );
+
+            for (const room of [
+                ['Atlas', 30, 'Caméra A'],
+                ['Andalous', 24, 'Caméra B'],
+                ['Rabat', 40, 'Caméra C']
+            ]) {
+                insertRoom.run(...room);
+            }
+
+            const insertStudent = db.prepare(
+                'INSERT INTO students(first_name,last_name) VALUES(?,?)'
+            );
+
+            for (let i = 1; i <= 28; i++) {
+                insertStudent.run(
+                    'Étudiant',
+                    `Démo ${String(i).padStart(2, '0')}`
+                );
+            }
+        }
+
+        db.prepare(
+            'INSERT INTO app_metadata(key,value) VALUES(?,?)'
+        ).run('demo_seed_initialized', '1');
+    }
+
+    db.exec('COMMIT');
+
+} catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
 }
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
 const valid=(condition,message)=>{if(!condition)throw Error(message);};

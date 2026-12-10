@@ -1,4 +1,5 @@
-
+import sqlite3
+from contextlib import closing
 import json
 import os
 import socket
@@ -271,6 +272,184 @@ class BusinessApiTests(unittest.TestCase):
         )
         self.assertEqual(status, 400)
 
+    def restart_server(self):
+        self.stop_server()
 
+        env = {
+            **os.environ,
+            "PORT": str(self.port),
+            "EXAMWATCH_DATA_DIR": self.directory.name,
+            "EXAMWATCH_ML_DATA": str(
+                Path(self.directory.name) / "ml"
+            ),
+        }
+
+        self.process = subprocess.Popen(
+            ["node", "server.js"],
+            cwd=ROOT,
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+        for _ in range(100):
+            if self.process.poll() is not None:
+                self.fail("Le serveur a quitte au redemarrage")
+
+            try:
+                status, _ = self.request("/api/state")
+                if status == 200:
+                    return
+            except OSError:
+                pass
+
+            time.sleep(0.1)
+
+        self.fail("Redemarrage du serveur impossible")
+
+    def seed_database(self):
+        return closing(sqlite3.connect(Path(self.directory.name) / "examwatch.sqlite"))
+
+    def test_seed_legacy_database_migration(self):
+        self.stop_server()
+        with self.seed_database() as db, db:
+            db.execute("DELETE FROM app_metadata")
+            db.execute("DELETE FROM rooms")
+            db.execute("UPDATE students SET first_name='Conservé' WHERE id=1")
+        self.restart_server()
+        self.assertEqual(self.state()["rooms"], [])
+        self.assertEqual(len(self.state()["students"]), 28)
+        self.assertEqual(self.state()["students"][0]["first_name"], "Conservé")
+        with self.seed_database() as db:
+            self.assertEqual(db.execute("SELECT value FROM app_metadata WHERE key='demo_seed_initialized'").fetchone(), ("1",))
+
+    def test_seed_empty_legacy_database_remains_empty(self):
+        self.stop_server()
+        with self.seed_database() as db, db:
+            db.execute("DROP TABLE app_metadata")
+            db.execute("DELETE FROM rooms")
+            db.execute("DELETE FROM students")
+        self.restart_server()
+        self.assertEqual(self.state()["rooms"], [])
+        self.assertEqual(self.state()["students"], [])
+
+    def seed_process(self, directory, args=(), port=0):
+        process = subprocess.Popen(
+            ["node", *args, "server.js"], cwd=ROOT,
+            env={**os.environ, "PORT": str(port), "EXAMWATCH_DATA_DIR": str(directory)},
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        )
+        def cleanup():
+            if process.poll() is None:
+                process.terminate()
+            process.communicate(timeout=10)
+            process.stderr.close()
+        self.addCleanup(cleanup)
+        return process
+
+    def test_seed_transaction_rollback(self):
+        directory = Path(self.directory.name) / "rollback"
+        directory.mkdir()
+        preload = directory / "fail.cjs"
+        preload.write_text(
+            "const p=require('node:sqlite').DatabaseSync.prototype;"
+            "const prepare=p.prepare;"
+            "p.prepare=function(sql){"
+            "if(sql.startsWith('INSERT INTO students'))throw Error('seed failure injected');"
+            "return prepare.call(this,sql);};",
+            encoding="utf-8",
+        )
+        process = self.seed_process(directory, ("--require", str(preload)))
+        _, stderr = process.communicate(timeout=10)
+        self.assertNotEqual(process.returncode, 0)
+        self.assertIn(b"seed failure injected", stderr)
+        with closing(sqlite3.connect(directory / "examwatch.sqlite")) as db:
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            for table in {"rooms", "students", "app_metadata"} & tables:
+                self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone(), (0,))
+        retry = self.seed_process(directory)
+        self.wait_for_seed(directory, [retry])
+
+    def wait_for_seed(self, directory, processes):
+        for _ in range(100):
+            for process in processes:
+                if process.poll() is not None:
+                    self.fail(process.stderr.read().decode("utf-8", errors="replace"))
+            try:
+                with closing(sqlite3.connect(directory / "examwatch.sqlite", timeout=0.1)) as db:
+                    counts = [db.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+                              for t in ("rooms", "students", "app_metadata")]
+                if counts == [3, 28, 1]:
+                    return
+            except sqlite3.OperationalError:
+                pass
+            time.sleep(0.05)
+        self.fail("Initialisation attendue : 3 salles, 28 étudiants, 1 marqueur")
+
+    def test_seed_concurrent_start(self):
+        directory = Path(self.directory.name) / "concurrent"
+        processes = [self.seed_process(directory) for _ in range(2)]
+        self.wait_for_seed(directory, processes)
+        self.assertTrue(all(p.poll() is None for p in processes))
+
+    def test_seed_initial_state(self):
+        state = self.state()
+
+        self.assertEqual(len(state["rooms"]), 3)
+        self.assertEqual(len(state["students"]), 28)
+
+    def test_seed_normal_restart(self):
+        before = self.state()
+
+        self.restart_server()
+
+        after = self.state()
+
+        self.assertEqual(
+            after["students"], before["students"]
+        )
+        self.assertEqual(
+            after["rooms"], before["rooms"]
+        )
+
+    def test_seed_no_duplicate_students(self):
+        before = self.state()
+
+        for room in before["rooms"]:
+            status, result = self.request(
+                "/api/rooms/delete",
+                {"id": room["id"]},
+            )
+            self.assertEqual(status, 200, result)
+
+        self.assertEqual(self.state()["rooms"], [])
+
+        self.restart_server()
+
+        after = self.state()
+
+        self.assertEqual(
+            len(after["students"]),
+            len(before["students"]),
+            "Students duplicated after restart",
+        )
+
+    def test_seed_preserves_deleted_rooms(self):
+        before = self.state()
+
+        for room in before["rooms"]:
+            status, result = self.request(
+                "/api/rooms/delete",
+                {"id": room["id"]},
+            )
+            self.assertEqual(status, 200, result)
+
+        self.restart_server()
+
+        self.assertEqual(
+            self.state()["rooms"],
+            [],
+            "Deleted rooms recreated after restart",
+        )
 if __name__ == "__main__":
     unittest.main(verbosity=2)
