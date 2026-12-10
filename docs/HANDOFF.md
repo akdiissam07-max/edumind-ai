@@ -1,0 +1,15 @@
+# Reprise du développement
+
+Le projet demeure dans le dossier historique ExamWatch. Le commit SQLite doit contenir exclusivement server.js et tests/test_business_api.py. La documentation de reprise est un lot séparé.
+
+Les modifications locales du benchmark dans ml/benchmark_oep.py, docs/oep-full-benchmark.md et docs/oep-full-subset-results.json sont à préserver. Le fichier non suivi nommé import sqlite3 est laissé intact et hors des commits.
+
+## Ordre de travail et critères
+
+1. SQLite : toutes les suites pertinentes passent sur bases temporaires. Le correctif est isolé du benchmark.
+2. OEP : inventorier les AVI locaux, vérifier l'intégrité et les partitions avant entraînement. Publier uniquement les résultats exécutés, avec métriques d'images, d'événements, de durée et de latence. Autorisation requise avant un gros téléchargement ou une publication distante selon la mission.
+3. Vision et gestion d'examens : tester la détection sur des sources autorisées et couvrir les règles métier de création, modification, recherche, affectation et export.
+4. Authentification et revue humaine : tester positivement et négativement chaque rôle et chaque accès par ressource. Vérifier la traçabilité et la rétention.
+5. Interface et livraison : valider connexion, salles, examens, vidéo et revue dans le navigateur. Obtenir la réussite de l'intégration continue et documenter installation, sauvegarde, restauration et scénario de démonstration.
+
+Prochaine action : inventorier les vidéos complètes déjà présentes, vérifier le rapport de sous-ensemble et reprendre le benchmark sans modifier les partitions au vu des résultats de test.
