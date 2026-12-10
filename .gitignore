@@ -3,3 +3,7 @@ node_modules/
 .env*
 *.mp4
 *.pt
+.venv/
+__pycache__/
+work/
+*.avi
