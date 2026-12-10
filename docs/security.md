@@ -115,3 +115,5 @@ La purge refuse une clé incorrecte, un fichier altéré, un lot d'un autre jour
 ```powershell
 node --test tests/audit-retention.test.js
 ```
+
+[Recette de sécurité, API de gestion des comptes et matrice des tests](security-validation.md).

@@ -96,3 +96,9 @@ Validation finale du journal : 33 tests Python, 4 tests Node et 9 contrôles HTT
 ### Rétention du journal métier
 
 47f8c46 est publié sur main. Le lot local ajoute une fenêtre active de 90 jours, des lots AES-256-GCM à clé séparée, une purge explicite après vérification et un inventaire des échéances à 365 jours. Aucun traitement périodique et aucune suppression de fichier ne sont activés. Validation : 4 tests de rétention, 4 tests Node d'authentification et 33 tests Python réussis. Les dates de conservation et la garde des clés restent à valider institutionnellement avant utilisation réelle.
+
+### Audit avancé et cycle de vie des comptes
+
+Référence locale 0ae2fb2. Les 33 tests métier et 8 tests Node de départ ont réussi. Le lot ajoute gestion des rôles et de l'état des comptes, changement du mot de passe et révocation transactionnelle, ainsi que le budget de connexion persistant. Détails, couverture mesurée et limites : docs/security-validation.md. L'interface d'administration, le durcissement des erreurs et les contrôles de déploiement restent ouverts.
+
+Vérification du lot : 37 tests Python, 9 tests Node et le parcours Chrome réussis. Couverture V8 mesurée sur les modules des tests unitaires : 81,06 % des lignes et 67,63 % des branches.

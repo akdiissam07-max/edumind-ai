@@ -55,3 +55,9 @@ Régression vérifiée : 33 tests Python, 4 tests Node, 9 contrôles HTTP/ML. Co
 47f8c46 est publié sur main. Le lot local ajoute audit-retention.js, audit-maintenance.js, un registre SQLite et la conservation de la séquence d'identifiants après purge. La CLI distingue plan, archive, verify, inspect, purge confirmée et expired. Procédure et garanties dans docs/security.md.
 
 Tests : node --test tests/audit-retention.test.js tests/auth.test.js (8 réussis) et Python unittest discover -s tests (33 réussis). Tests exclusivement sur données fictives. Prochaine action : valider la politique avec le responsable des données avant toute exécution sur une base utilisateur. La publication de ce lot reste à autoriser.
+
+## Audit avancé et comptes
+
+Lot local sur 0ae2fb2 : auth.js, server.js, login-limiter.js et tests associés. L'API permet de lister les comptes et changer leur rôle ou leur état. Chaque changement effectif invalide leurs sessions. Le changement du mot de passe vérifie l'ancien secret et conserve le MFA. Les nouvelles routes sont réservées aux rôles appropriés. La matrice et la mesure Node V8 sont dans docs/security-validation.md.
+
+Prochaine action : normaliser les erreurs internes sans masquer les régressions, ajouter les limites ML et vérifier HTTPS/ACL, puis réaliser l'interface d'administration. La publication distante reste soumise à autorisation.

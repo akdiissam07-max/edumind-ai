@@ -449,6 +449,98 @@ class BusinessApiTests(unittest.TestCase):
         self.assertGreaterEqual(self.request("/api/rooms", {"name": "", "capacity": 0})[0], 400)
         self.assertEqual(self.request("/api/audit")[1], before)
 
+    def test_manage_account_revokes_sessions_and_protects_last_superadmin(self):
+        username = "lifecycle-auditor"
+        _, user = self.request("/api/auth/accounts", {
+            "username": username, "role": "auditor", "password": TEST_PASSWORD,
+        })
+        root = self.opener
+        previous = login(self.base, username)
+        self.opener = previous
+        self.assertEqual(self.request("/api/auth/accounts")[0], 403)
+        self.assertEqual(self.request("/api/auth/accounts/update", {"account_id": 1, "enabled": False})[0], 403)
+        self.opener = root
+        status, account_list = self.request("/api/auth/accounts")
+        self.assertEqual(status, 200)
+        self.assertEqual(set(account_list["accounts"][0]), {"id", "username", "role", "enabled", "mfa_enrolled"})
+        self.assertEqual(self.request("/api/auth/accounts/update", {"account_id": 1, "enabled": False})[0], 409)
+        self.assertEqual(self.request("/api/auth/accounts/update", {
+            "account_id": user["id"], "role": "exam_manager",
+        })[0], 200)
+        self.opener = previous
+        self.assertEqual(self.request("/api/auth/me")[0], 401)
+        previous = login(self.base, username)
+        self.opener = root
+        self.assertEqual(self.request("/api/auth/accounts/update", {
+            "account_id": user["id"], "enabled": False,
+        })[0], 200)
+        with self.assertRaises(urllib.error.HTTPError) as denied:
+            login(self.base, username)
+        self.assertEqual(denied.exception.code, 401)
+        self.opener = previous
+        self.assertEqual(self.request("/api/auth/me")[0], 401)
+        self.opener = root
+        self.assertEqual(self.request("/api/auth/accounts/update", {
+            "account_id": user["id"], "enabled": True, "role": "admin",
+        })[0], 200)
+        with self.assertRaises(urllib.error.HTTPError) as missing_mfa:
+            login(self.base, username)
+        self.assertEqual(missing_mfa.exception.code, 401)
+
+    def test_change_password_requires_current_secret_and_revokes_every_session(self):
+        username = "password-user"
+        self.assertEqual(self.request("/api/auth/accounts", {
+            "username": username, "role": "auditor", "password": TEST_PASSWORD,
+        })[0], 201)
+        self.opener = login(self.base, username)
+        other = login(self.base, username)
+        new = TEST_PASSWORD + " changé"
+        self.assertEqual(self.request("/api/auth/password", {
+            "current_password": "incorrect", "new_password": new,
+        })[0], 403)
+        self.assertEqual(self.request("/api/auth/me")[0], 200)
+        self.assertEqual(self.request("/api/auth/password", {
+            "current_password": TEST_PASSWORD, "new_password": new,
+        })[0], 200)
+        self.opener = other
+        self.assertEqual(self.request("/api/auth/me")[0], 401)
+        self.opener = login(self.base, username, new)
+        self.assertEqual(self.request("/api/auth/me")[0], 200)
+
+    def test_persistent_login_budget_twice_after_restart(self):
+        if int(time.time()) % 60 > 50:
+            time.sleep(60 - int(time.time()) % 60 + 0.1)
+        with self.seed_database() as db, db:
+            db.execute(
+                "INSERT INTO auth_login_attempts VALUES (?, 'fixture-limit', 30)",
+                (int(time.time()) // 60,),
+            )
+        for attempt in range(2):
+            with self.assertRaises(urllib.error.HTTPError) as refused:
+                login(self.base, "nonexistent-test-user")
+            self.assertEqual(refused.exception.code, 429)
+            self.assertGreater(int(refused.exception.headers["Retry-After"]), 0)
+            if attempt == 0:
+                self.restart_server()
+
+    def test_account_change_rolls_back_if_security_audit_fails(self):
+        _, user = self.request("/api/auth/accounts", {
+            "username": "rollback-user", "role": "auditor", "password": TEST_PASSWORD,
+        })
+        session = login(self.base, "rollback-user")
+        with self.seed_database() as db, db:
+            db.execute("""
+                CREATE TRIGGER reject_account_audit BEFORE INSERT ON auth_audit
+                WHEN NEW.action LIKE 'account.permissions_changed:%'
+                BEGIN SELECT RAISE(ABORT, 'TEST_ACCOUNT_AUDIT_FAILURE'); END
+            """)
+        status, _ = self.request("/api/auth/accounts/update", {
+            "account_id": user["id"], "enabled": False,
+        })
+        self.assertGreaterEqual(status, 400)
+        self.opener = session
+        self.assertEqual(self.request("/api/auth/me")[1]["role"], "auditor")
+
     def seed_database(self):
         return closing(sqlite3.connect(Path(self.directory.name) / "examwatch.sqlite"))
 

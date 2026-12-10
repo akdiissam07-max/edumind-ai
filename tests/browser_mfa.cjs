@@ -60,9 +60,9 @@ async function run() {
     await page.getByRole('heading', { name: 'Connexion à EduMind AI' }).waitFor();
     const otp = page.getByLabel('Code MFA administrateur');
     assert.equal(await otp.getAttribute('autocomplete'), 'one-time-code');
-    async function submit(code) {
+    async function submit(code, submittedPassword = password) {
       await page.getByLabel('Compte', { exact: true }).fill(username);
-      await page.getByLabel('Mot de passe', { exact: true }).fill(password);
+      await page.getByLabel('Mot de passe', { exact: true }).fill(submittedPassword);
       await otp.fill(code);
       const response = page.waitForResponse(result => result.url() === base + '/api/auth/login');
       await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
@@ -76,6 +76,7 @@ async function run() {
     assert.equal(await submit(invalid), 401);
     const validStep = Math.floor(Date.now() / 30000);
     const valid = totp(seed, validStep);
+    assert.equal(await submit(valid, 'mot de passe fictif incorrect'), 401);
     assert.equal(await submit(valid), 200);
     await page.getByRole('button', { name: 'Salles & réservations' }).waitFor();
     const session = (await context.cookies()).find(item => item.name === 'edumind_session');
@@ -93,7 +94,7 @@ async function run() {
     await page.getByRole('heading', { name: 'Connexion à EduMind AI' }).waitFor();
     assert.equal((await context.request.get(base + '/api/state')).status(), 401);
     assert.deepEqual(errors, []);
-    console.log('PASS Chrome : écran MFA, deux refus, connexion, cookie, révocation et rejet du rejeu.');
+    console.log('PASS Chrome : écran MFA, trois refus, connexion, cookie, révocation et rejet du rejeu.');
   } finally {
     if (browser) await browser.close();
     if (server?.exitCode === null) {

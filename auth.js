@@ -20,7 +20,10 @@ const routes = new Map([
   ['GET /api/auth/me', all],
   ['POST /api/auth/logout', all],
   ['POST /api/auth/revoke-sessions', all],
+  ['GET /api/auth/accounts', [role.superadmin]],
   ['POST /api/auth/accounts', [role.superadmin]],
+  ['POST /api/auth/accounts/update', [role.superadmin]],
+  ['POST /api/auth/password', all],
   ['POST /api/auth/assign', managers],
   ['GET /api/ml/status', [...admins, role.proctor]],
   ['POST /api/ml/sample', admins],
@@ -58,6 +61,10 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
       role TEXT NOT NULL CHECK(role IN ('superadmin','admin','exam_manager','proctor','auditor')),
       salt TEXT NOT NULL, password_hash TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS auth_account_state(
+      account_id INTEGER PRIMARY KEY REFERENCES auth_accounts(id),
+      enabled INTEGER NOT NULL CHECK(enabled IN (0,1))
+    );
     CREATE TABLE IF NOT EXISTS auth_sessions(
       digest TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES auth_accounts(id),
       expires INTEGER NOT NULL
@@ -81,9 +88,9 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
       .run(now(), accountId ?? null, action);
   }
 
-  async function createAccount(username, accountRole, password, actor, initial = false) {
+  async function createAccount(username, accountRole, password, actor, initial = false, req = null) {
     if (typeof username !== 'string' || !/^[a-z][a-z0-9_.-]{2,39}$/.test(username) ||
-        !Object.hasOwn(role, accountRole) || typeof password !== 'string' ||
+        typeof accountRole !== 'string' || !Object.hasOwn(role, accountRole) || typeof password !== 'string' ||
         Buffer.byteLength(password) < 14 || Buffer.byteLength(password) > 256) {
       throw Error('Nom de compte, rôle ou longueur du mot de passe invalide.');
     }
@@ -93,6 +100,10 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
     try {
       if (initial && db.prepare('SELECT 1 FROM auth_accounts LIMIT 1').get()) {
         throw Error('Un compte existe déjà. Utilisez la gestion des comptes.');
+      }
+      if (req && current(req)?.role !== role.superadmin) {
+        db.exec('ROLLBACK');
+        return null;
       }
       const record = db.prepare('INSERT INTO auth_accounts(username,role,salt,password_hash) VALUES(?,?,?,?)')
         .run(username, accountRole, salt.toString('hex'), hash.toString('hex'));
@@ -168,6 +179,79 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
     });
   }
 
+  function listAccounts(after) {
+    return db.prepare(`
+      SELECT a.id,a.username,a.role,COALESCE(s.enabled,1) AS enabled,
+             EXISTS(SELECT 1 FROM auth_mfa m WHERE m.account_id=a.id) AS mfa_enrolled
+      FROM auth_accounts a LEFT JOIN auth_account_state s ON s.account_id=a.id
+      WHERE a.id>? ORDER BY a.id LIMIT 101
+    `).all(after).map(row => ({...row, enabled:Boolean(row.enabled), mfa_enrolled:Boolean(row.mfa_enrolled)}));
+  }
+
+  function updateAccount(req, id, changes) {
+    if (!Number.isSafeInteger(id) || id <= 0 ||
+        (!Object.hasOwn(changes,'role') && !Object.hasOwn(changes,'enabled')) ||
+        (Object.hasOwn(changes,'role') && (typeof changes.role !== 'string' || !Object.hasOwn(role,changes.role))) ||
+        (Object.hasOwn(changes,'enabled') && typeof changes.enabled !== 'boolean')) {
+      return { status:400, error:'Compte, rôle ou état invalide' };
+    }
+    return transaction(() => {
+      const actor = current(req);
+      if (actor?.role !== role.superadmin) return { status:403, error:'Accès refusé' };
+      const target = db.prepare(`
+        SELECT a.role,COALESCE(s.enabled,1) AS enabled FROM auth_accounts a
+        LEFT JOIN auth_account_state s ON s.account_id=a.id WHERE a.id=?
+      `).get(id);
+      if (!target) return {status:404,error:'Compte introuvable'};
+      const nextRole = changes.role ?? target.role;
+      const enabled = changes.enabled ?? Boolean(target.enabled);
+      if (target.role===nextRole && Boolean(target.enabled)===enabled) return {status:200,changed:false};
+      if (target.enabled && target.role===role.superadmin && (!enabled || nextRole!==role.superadmin)) {
+        const others = db.prepare(`
+          SELECT 1 FROM auth_accounts a LEFT JOIN auth_account_state s ON s.account_id=a.id
+          WHERE a.role='superadmin' AND COALESCE(s.enabled,1)=1 AND a.id<>?
+          AND EXISTS(SELECT 1 FROM auth_mfa m WHERE m.account_id=a.id) LIMIT 1
+        `).get(id);
+        if (!others) return {status:409,error:'Le dernier super administrateur actif avec MFA doit être conservé'};
+      }
+      db.prepare('UPDATE auth_accounts SET role=? WHERE id=?').run(nextRole,id);
+      db.prepare(`
+        INSERT INTO auth_account_state(account_id,enabled) VALUES(?,?)
+        ON CONFLICT(account_id) DO UPDATE SET enabled=excluded.enabled
+      `).run(id,Number(enabled));
+      removeSessions(id);
+      audit(actor.id,'account.permissions_changed:'+id+':'+nextRole+':'+Number(enabled));
+      return {status:200,changed:true};
+    });
+  }
+
+  async function changePassword(req, currentPassword, replacement) {
+    if (typeof replacement !== 'string' || Buffer.byteLength(replacement)<14 ||
+        Buffer.byteLength(replacement)>256 || typeof currentPassword!=='string' ||
+        Buffer.byteLength(currentPassword)>256) return {status:400,error:'Mot de passe invalide'};
+    const actor = current(req);
+    if (!actor) return {status:401,error:'Connexion requise'};
+    const previous = db.prepare('SELECT salt,password_hash FROM auth_accounts WHERE id=?').get(actor.id);
+    const supplied = await derive(currentPassword,Buffer.from(previous.salt,'hex'),32,options);
+    if (!timingSafeEqual(supplied,Buffer.from(previous.password_hash,'hex'))) {
+      audit(actor.id,'account.password_change_refused');
+      return {status:403,error:'Mot de passe actuel incorrect'};
+    }
+    if (replacement===currentPassword) return {status:400,error:'Choisissez un nouveau mot de passe'};
+    const salt = randomBytes(16);
+    const hash = await derive(replacement,salt,32,options);
+    return transaction(() => {
+      if (current(req)?.id!==actor.id) return {status:401,error:'Connexion requise'};
+      const updated = db.prepare(`
+        UPDATE auth_accounts SET salt=?,password_hash=? WHERE id=? AND password_hash=?
+      `).run(salt.toString('hex'),hash.toString('hex'),actor.id,previous.password_hash);
+      if (!updated.changes) return {status:401,error:'Connexion requise'};
+      removeSessions(actor.id);
+      audit(actor.id,'account.password_changed');
+      return {status:200};
+    });
+  }
+
   async function login(username, password, otp) {
     if (typeof username !== 'string' || username.length > 40 ||
         typeof password !== 'string' || Buffer.byteLength(password) > 256) return null;
@@ -181,6 +265,10 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
     return transaction(() => {
       const latest = db.prepare('SELECT password_hash,role FROM auth_accounts WHERE id=?').get(account.id);
       if (latest?.password_hash !== account.password_hash || latest.role !== account.role) return null;
+      if (db.prepare('SELECT enabled FROM auth_account_state WHERE account_id=?').get(account.id)?.enabled === 0) {
+        audit(null,'session.refused');
+        return null;
+      }
       const privileged = admins.includes(account.role);
       const time = now();
       if (privileged) {
@@ -214,6 +302,7 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
     if (key) return db.prepare(`
       SELECT a.id,a.username,a.role FROM auth_sessions s
       JOIN auth_accounts a ON a.id=s.account_id WHERE s.digest=? AND s.expires>?
+      AND NOT EXISTS (SELECT 1 FROM auth_account_state state WHERE state.account_id=a.id AND state.enabled=0)
       AND (a.role NOT IN ('admin','superadmin') OR EXISTS (
         SELECT 1 FROM auth_mfa_sessions verified WHERE verified.digest=s.digest
       ))
@@ -227,7 +316,7 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
       if (account) audit(account.id, 'session.revoked');
     }
   }
-  return { createAccount, login, current, logout, audit, enrollMfa, recoverPassword, revokeSessions };
+  return { createAccount, login, current, logout, audit, enrollMfa, recoverPassword, revokeSessions, listAccounts, updateAccount, changePassword };
 }
 
 function cookie(value, maxAge = lifetime) {

@@ -6,6 +6,7 @@ const ml=require('./ml-bridge');
 const {createAuth, knownRoute, permits, cookie}=require('./auth');
 const {readKey}=require('./mfa');
 const {createBusinessAudit}=require('./business-audit');
+const {createLoginLimiter}=require('./login-limiter');
 const dataDir=process.env.EXAMWATCH_DATA_DIR||path.join(__dirname,'data');
 fs.mkdirSync(dataDir,{recursive:true});
 const db=new DatabaseSync(path.join(dataDir,'examwatch.sqlite'));
@@ -78,8 +79,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS auth_exam_assignments (
  account_id INTEGER NOT NULL REFERENCES auth_accounts(id),
  PRIMARY KEY(session_id, account_id)
 )`);
-let loginWindow = 0;
-let loginAttempts = 0;
+const loginLimiter = createLoginLimiter(db);
 const forbidden = {error:'Accès refusé'};
 const denied = {error:'Connexion requise'};
 
@@ -127,7 +127,7 @@ http.createServer(async(req,res)=>{
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
  const apiRequest = route.startsWith('/api/');
  const login = req.method==='POST' && route==='/api/auth/login';
- const account = apiRequest && !login ? auth.current(req) : null;
+ let account = apiRequest && !login ? auth.current(req) : null;
  if (apiRequest) {
   res.setHeader('Cache-Control','no-store');
   if (!login && !account) return send(res,401,denied);
@@ -138,6 +138,15 @@ http.createServer(async(req,res)=>{
  }
 
  if(url.pathname==='/api/ml/status'&&req.method==='GET')return send(res,200,await ml.run({op:'status'}));
+ if(route==='/api/auth/accounts'&&req.method==='GET'){
+  const cursor=url.searchParams.get('after') ?? '0';
+  const after=Number(cursor);
+  if(!/^\d+$/.test(cursor)||!Number.isSafeInteger(after))return send(res,400,{error:'Curseur invalide'});
+  const accounts=auth.listAccounts(after);
+  const more=accounts.length>100;
+  if(more)accounts.pop();
+  return send(res,200,{accounts,next_after:more?accounts.at(-1).id:null});
+ }
  if(route==='/api/audit'&&req.method==='GET')return send(res,200,audit.list(url.searchParams));
  if(route==='/api/state'&&req.method==='GET')return send(res,200,visibleState(account));
  if(req.method==='POST'&&url.pathname.startsWith('/api/')){
@@ -145,14 +154,31 @@ http.createServer(async(req,res)=>{
   let raw='';for await(const chunk of req){raw+=chunk;valid(raw.length<=(url.pathname.startsWith('/api/ml/')?8_000_000:32000),'Requête trop volumineuse');}const b=JSON.parse(raw);
   if(!b || typeof b!=='object' || Array.isArray(b))return send(res,400,{error:'Objet JSON requis'});
   if(login){
-   const now=Date.now();
-   if(now-loginWindow>=60_000){loginWindow=now;loginAttempts=0;}
-   if(loginAttempts>=30){res.setHeader('Retry-After','60');return send(res,429,{error:'Réessayez dans une minute'});}
-   loginAttempts++;
+   const admission=loginLimiter.take(b.username);
+   if(!admission.allowed){
+    res.setHeader('Retry-After',String(admission.retryAfter));
+    return send(res,429,{error:'Trop de tentatives de connexion, réessayez bientôt'});
+   }
+   if(admission.delayMs)await new Promise(resolve=>setTimeout(resolve,admission.delayMs));
    const session=await auth.login(b.username,b.password,b.otp);
    if(!session)return send(res,401,{error:'Identifiants invalides'});
    res.setHeader('Set-Cookie',cookie(session.token));
    return send(res,200,session.account);
+  }
+  account=auth.current(req);
+  if(!account)return send(res,401,denied);
+  if(!permits(account.role,req.method,route))return send(res,403,forbidden);
+  if(route==='/api/auth/accounts/update'){
+   const result=auth.updateAccount(req,b.account_id,b);
+   if(result.status!==200)return send(res,result.status,{error:result.error});
+   if(result.changed&&b.account_id===account.id)res.setHeader('Set-Cookie',cookie('',0));
+   return send(res,200,{ok:true,changed:result.changed});
+  }
+  if(route==='/api/auth/password'){
+   const result=await auth.changePassword(req,b.current_password,b.new_password);
+   if(result.status!==200)return send(res,result.status,{error:result.error});
+   res.setHeader('Set-Cookie',cookie('',0));
+   return send(res,200,{ok:true});
   }
   if(route==='/api/auth/logout'){
    auth.logout(req,account);
@@ -166,7 +192,8 @@ http.createServer(async(req,res)=>{
    return send(res,200,{ok:true});
   }
   if(route==='/api/auth/accounts'){
-   return send(res,201,await auth.createAccount(b.username,b.role,b.password,account.id));
+   const created=await auth.createAccount(b.username,b.role,b.password,account.id,false,req);
+   return created?send(res,201,created):send(res,403,forbidden);
   }
   if(route==='/api/auth/assign'){
    valid(Number.isSafeInteger(b.session_id)&&Number.isSafeInteger(b.account_id),'Identifiants invalides');
