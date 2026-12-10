@@ -81,3 +81,37 @@ La route authentifiée `GET /api/audit` est réservée aux super administrateurs
 Chaque entrée conserve l'heure UTC, l'identifiant et le rôle de l'auteur, le type et l'identifiant de la ressource et, suivant l'action, le contexte structuré ci-dessus. Le journal n'inclut ni contenu libre de requête, ni nom d'étudiant, ni image, ni résultat de modèle, ni secret. Les identifiants des ressources sont des références historiques de la base, y compris après suppression d'une salle.
 
 La mutation et son entrée réussissent ensemble dans SQLite. Un rollback, une opération refusée ou une affectation de surveillant déjà présente ne produisent pas d'entrée de succès. L'entraînement et l'annotation ML relèvent du stockage technique et restent en dehors de ce journal métier. La table n'a aucune route de modification et des déclencheurs rejettent ses mises à jour et suppressions directes. Les droits de l'opérateur de fichiers restent à contrôler. Le journal est inclus dans les instantanés SQLite. Une politique de rétention et un archivage protégés restent à définir avant déploiement réseau.
+
+## Rétention et archivage du journal d'audit
+
+EduMind AI propose 90 jours de conservation active, puis une archive chiffrée pendant 365 jours à partir de sa création. Ces valeurs sont les paramètres du prototype et doivent être validées par l'établissement avant utilisation réelle. Un litige, une demande de conservation ou une règle institutionnelle impose de suspendre les purges concernées. La commande reste réservée à un opérateur local autorisé et aucune tâche automatique ne purge les données.
+
+L'archive est chiffrée et authentifiée en AES-256-GCM. Sa clé est distincte de celle du MFA. Conserver la clé administrative dans un emplacement protégé et séparé du dossier des archives, avec une copie de secours sous contrôle d'accès. Le mode de création du fichier restreint l'accès sur les systèmes qui le prennent en charge. Sous Windows, vérifier les droits NTFS hérités. La clé et les archives sont exclues de Git. Une archive et sa clé ne doivent pas être placées ensemble dans un partage ou un ticket.
+
+Depuis le dépôt, avec une base initialisée par le nouveau serveur et un répertoire d'archives protégé déjà créé :
+
+```powershell
+$env:EXAMWATCH_DATA_DIR = 'C:\Chemin\Base'
+$env:EXAMWATCH_AUDIT_KEY = 'C:\Chemin\Cles\audit-archive.key'
+node audit-maintenance.js init-key
+node audit-maintenance.js plan
+node audit-maintenance.js archive C:\Chemin\Archives
+node audit-maintenance.js verify C:\Chemin\Archives\identifiant.eduaudit
+```
+
+`init-key` ne s'exécute qu'une fois pour cette clé et refuse d'écraser un fichier. `plan` compte les lignes éligibles. `archive` crée un lot d'au plus 1 000 lignes, le synchronise et le relit sans retirer de données de SQLite. `verify` affiche uniquement les métadonnées et l'empreinte. `inspect` donne accès au contenu déchiffré sur un terminal protégé.
+
+Une fois la copie sécurisée et vérifiée, l'opérateur peut demander la purge de ce lot précis :
+
+```powershell
+node audit-maintenance.js purge C:\Chemin\Archives\identifiant.eduaudit --confirm
+node audit-maintenance.js expired
+```
+
+La purge refuse une clé incorrecte, un fichier altéré, un lot d'un autre journal, une entrée encore dans sa période active ou une ligne différente dans SQLite. Elle enregistre l'empreinte de l'archive et le nombre d'entrées retirées dans la même transaction que la purge. Une seconde purge de la même archive retourne zéro. Les identifiants d'entrée continuent de croître après une purge complète.
+
+`expired` liste les lots purgés dont la durée d'archivage est arrivée à échéance. Cette liste sert de support à une revue manuelle, y compris la vérification des obligations de conservation et des copies secondaires. Elle ne supprime aucun fichier. Les archives produites mais jamais purgées doivent aussi être recensées par l'opérateur. Aucune archive réelle ni base utilisateur ne sert aux tests :
+
+```powershell
+node --test tests/audit-retention.test.js
+```

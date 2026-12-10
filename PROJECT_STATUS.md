@@ -92,3 +92,7 @@ a367b07 est publié sur main. Le lot suivant ajoute un journal SQLite pour huit 
 Critère clôturé pour les mutations métier SQLite actuellement disponibles. Restent la politique de rétention, l'archivage et les futurs modules métier. La consultation de ce lot se fait par API.
 
 Validation finale du journal : 33 tests Python, 4 tests Node et 9 contrôles HTTP/ML réussis. Les analyses réussies produisent chacune une entrée et le rollback ML laisse les compteurs SQLite et le journal inchangés.
+
+### Rétention du journal métier
+
+47f8c46 est publié sur main. Le lot local ajoute une fenêtre active de 90 jours, des lots AES-256-GCM à clé séparée, une purge explicite après vérification et un inventaire des échéances à 365 jours. Aucun traitement périodique et aucune suppression de fichier ne sont activés. Validation : 4 tests de rétention, 4 tests Node d'authentification et 33 tests Python réussis. Les dates de conservation et la garde des clés restent à valider institutionnellement avant utilisation réelle.

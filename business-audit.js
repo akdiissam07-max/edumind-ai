@@ -1,5 +1,7 @@
 'use strict';
 
+const { initializeRetention } = require('./audit-retention');
+
 const resources = new Map([
   ['room.create', 'room'],
   ['room.delete', 'room'],
@@ -29,15 +31,14 @@ function createBusinessAudit(db) {
     CREATE TRIGGER IF NOT EXISTS business_audit_no_update
       BEFORE UPDATE ON business_audit
       BEGIN SELECT RAISE(ABORT, 'Modification du journal interdite'); END;
-    CREATE TRIGGER IF NOT EXISTS business_audit_no_delete
-      BEFORE DELETE ON business_audit
-      BEGIN SELECT RAISE(ABORT, 'Suppression du journal interdite'); END;
   `);
+  initializeRetention(db);
 
   const write = db.prepare(`
     INSERT INTO business_audit
-      (recorded_at,actor_id,actor_role,action,resource_type,resource_id,session_id,related_account_id,decision)
-    VALUES(?,?,?,?,?,?,?,?,?)
+      (id,recorded_at,actor_id,actor_role,action,resource_type,resource_id,session_id,related_account_id,decision)
+    SELECT MAX(COALESCE((SELECT MAX(id) FROM business_audit),0), last_archived_id)+1,?,?,?,?,?,?,?,?,?
+    FROM audit_retention_control WHERE id=1
   `);
 
   function record(actor, action, mutate) {

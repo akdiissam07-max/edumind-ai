@@ -49,3 +49,9 @@ a367b07 est publié sur main. Le lot local suivant ajoute business-audit.js et i
 Prochaine action : convenir de la rétention et de l'archivage, puis couvrir les mutations des futurs modules étudiants et examens lorsque leurs routes seront ajoutées.
 
 Régression vérifiée : 33 tests Python, 4 tests Node, 9 contrôles HTTP/ML. Commit local du lot : « feat(audit): log business mutations atomically ». L'interface d'audit reste à prévoir si une consultation hors API est souhaitée.
+
+## Rétention et archivage du journal
+
+47f8c46 est publié sur main. Le lot local ajoute audit-retention.js, audit-maintenance.js, un registre SQLite et la conservation de la séquence d'identifiants après purge. La CLI distingue plan, archive, verify, inspect, purge confirmée et expired. Procédure et garanties dans docs/security.md.
+
+Tests : node --test tests/audit-retention.test.js tests/auth.test.js (8 réussis) et Python unittest discover -s tests (33 réussis). Tests exclusivement sur données fictives. Prochaine action : valider la politique avec le responsable des données avant toute exécution sur une base utilisateur. La publication de ce lot reste à autoriser.

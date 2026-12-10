@@ -8,3 +8,5 @@ __pycache__/
 work/
 *.avi
 auth-mfa.key
+audit-archive.key
+*.eduaudit
