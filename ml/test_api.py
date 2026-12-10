@@ -1,5 +1,7 @@
 """End-to-end HTTP checks with isolated synthetic data; never the user's DB."""
 import json
+from contextlib import closing
+import sqlite3
 import os
 from pathlib import Path
 import subprocess
@@ -46,11 +48,70 @@ with tempfile.TemporaryDirectory() as directory:
             code,result=request('/api/ml/predict',{'model':model,'frames':[frame],'session_id':1})
             assert code==200,result
             assert result['source']=='ml_experimental' and result['analysis_id']>0
+               # Test atomicity of ML analysis persistence
+        db_path = Path(directory) / 'examwatch.sqlite'
+
+        with closing(sqlite3.connect(db_path)) as connection, connection:
+            analyses_before = connection.execute(
+                'SELECT COUNT(*) FROM analyses'
+            ).fetchone()[0]
+
+            events_before = connection.execute(
+                'SELECT COUNT(*) FROM events'
+            ).fetchone()[0]
+
+            connection.execute("""
+                CREATE TRIGGER test_fail_ml_event
+                BEFORE INSERT ON events
+                WHEN NEW.source = 'ml_experimental'
+                BEGIN
+                    SELECT RAISE(ABORT, 'TEST_EVENT_FAILURE');
+                END;
+            """)
+
+        try:
+            code, result = request('/api/ml/predict', {
+                'model': 'knn',
+                'frames': [frame],
+                'session_id': 1
+            })
+
+            assert code >= 400, (
+                'Expected event insertion failure', result
+            )
+
+            assert 'TEST_EVENT_FAILURE' in str(result), result
+
+            with closing(sqlite3.connect(db_path)) as connection, connection:
+                analyses_after = connection.execute(
+                    'SELECT COUNT(*) FROM analyses'
+                ).fetchone()[0]
+
+                events_after = connection.execute(
+                    'SELECT COUNT(*) FROM events'
+                ).fetchone()[0]
+
+            assert analyses_after == analyses_before, (
+                f'Atomicity failure: analyses before='
+                f'{analyses_before}, after={analyses_after}'
+            )
+
+            assert events_after == events_before, (
+                'Unexpected partial event insertion'
+            )
+
+            print('ML transaction rollback: OK')
+
+        finally:
+            with closing(sqlite3.connect(db_path)) as connection, connection:
+                connection.execute(
+                    'DROP TRIGGER IF EXISTS test_fail_ml_event'
+                )
         saved=request('/api/state')[1]
         assert any(e['source']=='ml_experimental' for e in saved['events'])
         assert request('/api/ml/status')[1]['ready'] is True
         assert request('/data/ml/active.json')[0]==404
-        summary={'passed':True,'scope':'HTTP integration on synthetic images only','annotated_images':27,'trained_models':4,'inference_requests':4,'checks':['empty-model refusal','minimum data refusal','annotation','training','inference','persistent experimental event','private artifacts inaccessible']}
+        summary={'passed':True,'scope':'HTTP integration on synthetic images only','annotated_images':27,'trained_models':4,'inference_requests':4,'checks':['empty-model refusal','minimum data refusal','annotation','training','inference','persistent experimental event','private artifacts inaccessible','atomic ML transaction rollback']}
         (ROOT/'docs'/'ml-api-test-results.json').write_text(json.dumps(summary,indent=2),'utf8')
         print(json.dumps(summary))
     finally:

@@ -31,12 +31,48 @@ http.createServer(async(req,res)=>{
    const op=url.pathname.split('/').pop();valid(['sample','train','predict'].includes(op),'Route ML inconnue');
    if(op==='predict')valid(db.prepare('SELECT id FROM sessions WHERE id=?').get(b.session_id),'Session inexistante');
    const result=await ml.run({...b,op});
-   if(op==='predict'){
-    const created=new Date().toISOString();
-    const record=db.prepare('INSERT INTO analyses(session_id,model,result,created) VALUES(?,?,?,?)').run(b.session_id,b.model,JSON.stringify(result),created);
-    result.analysis_id=Number(record.lastInsertRowid);
-    const labels=[...new Set(result.predictions.filter(p=>p.label!=='normal').map(p=>p.label))];
-    for(const label of labels)db.prepare('INSERT INTO events(session_id,label,source,created) VALUES(?,?,?,?)').run(b.session_id,`${label} · analyse ${result.analysis_id} · ${b.model} · expérimental`,'ml_experimental',created);
+     if(op==='predict'){
+    const created = new Date().toISOString();
+
+    db.exec('BEGIN IMMEDIATE');
+
+    try {
+        const record = db.prepare(
+            'INSERT INTO analyses(session_id,model,result,created) VALUES(?,?,?,?)'
+        ).run(
+            b.session_id,
+            b.model,
+            JSON.stringify(result),
+            created
+        );
+
+        result.analysis_id = Number(record.lastInsertRowid);
+
+        const labels = [...new Set(
+            result.predictions
+                .filter(p => p.label !== 'normal')
+                .map(p => p.label)
+        )];
+
+        const insertEvent = db.prepare(
+            'INSERT INTO events(session_id,label,source,created) VALUES(?,?,?,?)'
+        );
+
+        for(const label of labels){
+            insertEvent.run(
+                b.session_id,
+                `${label} · analyse ${result.analysis_id} · ${b.model} · expérimental`,
+                'ml_experimental',
+                created
+            );
+        }
+
+        db.exec('COMMIT');
+
+    } catch(error) {
+        db.exec('ROLLBACK');
+        throw error;
+    }
    }
    return send(res,200,result);
   }
