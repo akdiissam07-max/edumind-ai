@@ -65,3 +65,19 @@ python -m unittest discover -s tests -p test_backup_restore.py -v
 ```
 
 Le scénario Chrome utilise Playwright Core et Chrome déjà installé. Définir `EXAMWATCH_CHROME` sur l'exécutable Chrome et, si le paquet est installé hors du projet, `EXAMWATCH_PLAYWRIGHT` sur son répertoire absolu. L'exécution `node tests/browser_mfa.cjs` crée son propre serveur et son propre compte fictif. Elle vérifie les refus d'un code absent ou incorrect, la connexion, le cookie, la fermeture de toutes les sessions, le rejet d'un code réutilisé et la déconnexion simple.
+
+## Journal d’audit des opérations métier
+
+La route authentifiée `GET /api/audit` est réservée aux super administrateurs, administrateurs et auditeurs. Elle renvoie les entrées récentes par identifiant décroissant et un curseur `next_before`. Exemple : `/api/audit?limit=30`, puis `/api/audit?limit=30&before=<next_before>`. La limite maximale est de 100. La consultation se fait par API dans ce lot.
+
+| Actions journalisées | Ressource |
+|---|---|
+| `room.create`, `room.delete` | Salle |
+| `exam.book`, `exam.allocate` | Examen |
+| `exam.assign_proctor` | Examen et compte surveillant |
+| `event.simulate`, `event.review` | Observation et examen. La revue inclut la décision. |
+| `analysis.persist` | Analyse expérimentale et examen |
+
+Chaque entrée conserve l'heure UTC, l'identifiant et le rôle de l'auteur, le type et l'identifiant de la ressource et, suivant l'action, le contexte structuré ci-dessus. Le journal n'inclut ni contenu libre de requête, ni nom d'étudiant, ni image, ni résultat de modèle, ni secret. Les identifiants des ressources sont des références historiques de la base, y compris après suppression d'une salle.
+
+La mutation et son entrée réussissent ensemble dans SQLite. Un rollback, une opération refusée ou une affectation de surveillant déjà présente ne produisent pas d'entrée de succès. L'entraînement et l'annotation ML relèvent du stockage technique et restent en dehors de ce journal métier. La table n'a aucune route de modification et des déclencheurs rejettent ses mises à jour et suppressions directes. Les droits de l'opérateur de fichiers restent à contrôler. Le journal est inclus dans les instantanés SQLite. Une politique de rétention et un archivage protégés restent à définir avant déploiement réseau.

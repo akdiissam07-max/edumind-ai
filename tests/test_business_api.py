@@ -380,6 +380,75 @@ class BusinessApiTests(unittest.TestCase):
         self.opener = login(self.base, username, replacement)
         self.assertEqual(self.request("/api/auth/me")[1]["username"], username)
 
+    def test_business_audit_attribution_pagination_and_access(self):
+        self.assertEqual(self.request("/api/rooms", {"name": "Salle privée", "capacity": 40})[0], 200)
+        session_id = self.create_session()
+        self.assertEqual(self.request("/api/allocate", {"session_id": session_id})[0], 200)
+        self.assertEqual(self.request("/api/simulate", {"session_id": session_id})[0], 200)
+        event_id = self.state()["events"][-1]["id"]
+        self.assertEqual(self.request("/api/review", {"id": event_id, "status": "Écartée"})[0], 200)
+        status, first = self.request("/api/audit?limit=2")
+        self.assertEqual(status, 200, first)
+        self.assertEqual([e["action"] for e in first["entries"]], ["event.review", "event.simulate"])
+        self.assertEqual(first["entries"][0]["actor_id"], 1)
+        self.assertEqual(first["entries"][0]["resource_id"], event_id)
+        self.assertNotIn("Salle privée", json.dumps(first, ensure_ascii=False))
+        _, second = self.request(f"/api/audit?before={first['next_before']}&limit=10")
+        self.assertEqual([e["action"] for e in second["entries"]],
+                         ["exam.allocate", "exam.book", "room.create"])
+        self.assertIsNone(second["next_before"])
+        self.assertEqual(self.request("/api/audit?limit=101")[0], 400)
+        for role, expected in (("auditor", 200), ("proctor", 403), ("exam_manager", 403)):
+            username = "journal-" + role
+            self.assertEqual(self.request("/api/auth/accounts", {
+                "username": username, "role": role, "password": TEST_PASSWORD,
+            })[0], 201)
+            admin = self.opener
+            try:
+                self.opener = login(self.base, username)
+                self.assertEqual(self.request("/api/audit")[0], expected)
+            finally:
+                self.opener = admin
+
+    def test_business_audit_delete_and_assignment_are_recorded_once(self):
+        status, proctor = self.request("/api/auth/accounts", {
+            "username": "audit-proctor", "role": "proctor", "password": TEST_PASSWORD,
+        })
+        self.assertEqual(status, 201)
+        session = self.create_session()
+        assignment = {"session_id": session, "account_id": proctor["id"]}
+        for _ in range(2):
+            self.assertEqual(self.request("/api/auth/assign", assignment)[0], 200)
+        for _ in range(2):
+            self.assertEqual(self.request("/api/rooms/delete", {"id": 2})[0], 200)
+        entries = self.request("/api/audit")[1]["entries"]
+        self.assertEqual([row["action"] for row in entries],
+                         ["room.delete", "exam.assign_proctor", "exam.book"])
+        self.assertEqual(entries[0]["resource_id"], 2)
+        self.assertEqual(entries[1]["related_account_id"], proctor["id"])
+        self.assertEqual(entries[1]["resource_id"], session)
+        with self.seed_database() as db, db:
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute("DELETE FROM business_audit")
+        self.assertEqual(self.request("/api/audit")[1]["entries"], entries)
+
+    def test_business_audit_failure_rolls_back_mutation(self):
+        status, before = self.request("/api/audit")
+        self.assertEqual(status, 200, before)
+        with self.seed_database() as db, db:
+            db.execute("""
+                CREATE TRIGGER test_fail_business_audit
+                BEFORE INSERT ON business_audit
+                WHEN NEW.action='room.create'
+                BEGIN SELECT RAISE(ABORT, 'TEST_BUSINESS_AUDIT_FAILURE'); END
+            """)
+        status, _ = self.request("/api/rooms", {"name": "Rollback témoin", "capacity": 40})
+        self.assertGreaterEqual(status, 400)
+        self.assertFalse(any(r["name"] == "Rollback témoin" for r in self.state()["rooms"]))
+        self.assertEqual(self.request("/api/audit")[1], before)
+        self.assertGreaterEqual(self.request("/api/rooms", {"name": "", "capacity": 0})[0], 400)
+        self.assertEqual(self.request("/api/audit")[1], before)
+
     def seed_database(self):
         return closing(sqlite3.connect(Path(self.directory.name) / "examwatch.sqlite"))
 

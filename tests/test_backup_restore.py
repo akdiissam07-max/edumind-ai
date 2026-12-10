@@ -88,6 +88,7 @@ class BackupRestoreTests(unittest.TestCase):
                 session = api(original, initial, "/api/state")["sessions"][0]["id"]
                 api(original, initial, "/api/allocate", {"session_id": session})
                 before = api(original, initial, "/api/state")
+                previous_audit = api(original, initial, "/api/audit")
                 with closing(sqlite3.connect((source / DB_NAME).as_uri() + "?mode=ro", uri=True)) as live:
                     with closing(sqlite3.connect(database_backup / DB_NAME)) as snapshot:
                         live.backup(snapshot)
@@ -123,6 +124,7 @@ class BackupRestoreTests(unittest.TestCase):
                 restored_opener = login(target, otp=code)
                 self.assertEqual(api(target, restored_opener, "/api/state"), before)
                 self.assertGreater(len(before["assignments"]), 0)
+                self.assertEqual(api(target, restored_opener, "/api/audit"), previous_audit)
                 self.assertEqual((source / KEY_NAME).read_bytes(), copied_key.read_bytes())
 
 

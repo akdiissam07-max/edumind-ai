@@ -12,6 +12,7 @@
     "inference",
     "persistent experimental event",
     "private artifacts inaccessible",
-    "atomic ML transaction rollback"
+    "atomic ML transaction rollback",
+    "analysis audit attribution and rollback"
   ]
 }

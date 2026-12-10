@@ -56,6 +56,12 @@ with tempfile.TemporaryDirectory() as directory:
             assert result['source']=='ml_experimental' and result['analysis_id']>0
                # Test atomicity of ML analysis persistence
         db_path = Path(directory) / 'examwatch.sqlite'
+        audit_before = request('/api/audit')[1]['entries']
+        persisted = [entry for entry in audit_before if entry['action'] == 'analysis.persist']
+        assert len(persisted) == 4
+        assert {entry['resource_id'] for entry in persisted} == {1, 2, 3, 4}
+        assert all(entry['actor_id'] == 1 and entry['session_id'] == 1 for entry in persisted)
+        assert all('frames' not in entry and 'result' not in entry for entry in persisted)
 
         with closing(sqlite3.connect(db_path)) as connection, connection:
             analyses_before = connection.execute(
@@ -106,7 +112,8 @@ with tempfile.TemporaryDirectory() as directory:
                 'Unexpected partial event insertion'
             )
 
-            print('ML transaction rollback: OK')
+            assert request('/api/audit')[1]['entries'] == audit_before
+            print('ML transaction rollback and audit: OK')
 
         finally:
             with closing(sqlite3.connect(db_path)) as connection, connection:
@@ -117,7 +124,7 @@ with tempfile.TemporaryDirectory() as directory:
         assert any(e['source']=='ml_experimental' for e in saved['events'])
         assert request('/api/ml/status')[1]['ready'] is True
         assert request('/data/ml/active.json')[0]==404
-        summary={'passed':True,'scope':'HTTP integration on synthetic images only','annotated_images':27,'trained_models':4,'inference_requests':4,'checks':['empty-model refusal','minimum data refusal','annotation','training','inference','persistent experimental event','private artifacts inaccessible','atomic ML transaction rollback']}
+        summary={'passed':True,'scope':'HTTP integration on synthetic images only','annotated_images':27,'trained_models':4,'inference_requests':4,'checks':['empty-model refusal','minimum data refusal','annotation','training','inference','persistent experimental event','private artifacts inaccessible','atomic ML transaction rollback','analysis audit attribution and rollback']}
         (ROOT/'docs'/'ml-api-test-results.json').write_text(json.dumps(summary,indent=2),'utf8')
         print(json.dumps(summary))
     finally:

@@ -84,3 +84,11 @@ Le test SQLite a réussi avec un instantané en ligne, contrôle d'intégrité, 
 Indicateurs concernés : qualité 4/6 après validation du test navigateur MFA et de la restauration, interface 4/7 après connexion et déconnexion dans Chrome, production 3/5 après recette de restauration isolée. La recette navigateur de tous les modules métier reste ouverte.
 
 Régression finale : 30 tests Python et 4 tests Node réussis, ainsi que le scénario automatisé Chrome.
+
+### Journal des opérations métier
+
+a367b07 est publié sur main. Le lot suivant ajoute un journal SQLite pour huit actions courantes, une lecture paginée réservée à l'administration et à l'audit, et des écritures atomiques avec les objets métier. Les tests ciblés vérifient l'attribution, les permissions, le rollback et la présence du journal après restauration.
+
+Critère clôturé pour les mutations métier SQLite actuellement disponibles. Restent la politique de rétention, l'archivage et les futurs modules métier. La consultation de ce lot se fait par API.
+
+Validation finale du journal : 33 tests Python, 4 tests Node et 9 contrôles HTTP/ML réussis. Les analyses réussies produisent chacune une entrée et le rollback ML laisse les compteurs SQLite et le journal inchangés.

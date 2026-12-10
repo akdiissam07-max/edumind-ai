@@ -5,6 +5,7 @@ const {DatabaseSync}=require('node:sqlite');
 const ml=require('./ml-bridge');
 const {createAuth, knownRoute, permits, cookie}=require('./auth');
 const {readKey}=require('./mfa');
+const {createBusinessAudit}=require('./business-audit');
 const dataDir=process.env.EXAMWATCH_DATA_DIR||path.join(__dirname,'data');
 fs.mkdirSync(dataDir,{recursive:true});
 const db=new DatabaseSync(path.join(dataDir,'examwatch.sqlite'));
@@ -71,6 +72,7 @@ db.exec(`
     throw error;
 }
 const auth = createAuth(db,Date.now,()=>readKey(dataDir));
+const audit = createBusinessAudit(db);
 db.exec(`CREATE TABLE IF NOT EXISTS auth_exam_assignments (
  session_id INTEGER NOT NULL REFERENCES sessions(id),
  account_id INTEGER NOT NULL REFERENCES auth_accounts(id),
@@ -136,6 +138,7 @@ http.createServer(async(req,res)=>{
  }
 
  if(url.pathname==='/api/ml/status'&&req.method==='GET')return send(res,200,await ml.run({op:'status'}));
+ if(route==='/api/audit'&&req.method==='GET')return send(res,200,audit.list(url.searchParams));
  if(route==='/api/state'&&req.method==='GET')return send(res,200,visibleState(account));
  if(req.method==='POST'&&url.pathname.startsWith('/api/')){
   if (!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')) return send(res,415,{error:'JSON requis'});
@@ -169,8 +172,12 @@ http.createServer(async(req,res)=>{
    valid(Number.isSafeInteger(b.session_id)&&Number.isSafeInteger(b.account_id),'Identifiants invalides');
    valid(db.prepare('SELECT 1 FROM sessions WHERE id=?').get(b.session_id),'Examen introuvable');
    valid(db.prepare("SELECT 1 FROM auth_accounts WHERE id=? AND role='proctor'").get(b.account_id),'Surveillant introuvable');
-   db.prepare('INSERT OR IGNORE INTO auth_exam_assignments VALUES (?,?)').run(b.session_id,b.account_id);
-   auth.audit(account.id,'exam.assigned:'+b.session_id);
+   audit.record(account,'exam.assign_proctor',()=>{
+    const assignment=db.prepare('INSERT OR IGNORE INTO auth_exam_assignments VALUES (?,?)').run(b.session_id,b.account_id);
+    if(!assignment.changes)return null;
+    auth.audit(account.id,'exam.assigned:'+b.session_id);
+    return {id:b.session_id,relatedAccountId:b.account_id};
+   });
    return send(res,200,{ok:true});
   }
   if(!hasExamScope(account,route,b))return send(res,403,forbidden);
@@ -178,89 +185,75 @@ http.createServer(async(req,res)=>{
    const op=url.pathname.split('/').pop();valid(['sample','train','predict'].includes(op),'Route ML inconnue');
    if(op==='predict')valid(db.prepare('SELECT id FROM sessions WHERE id=?').get(b.session_id),'Session inexistante');
    const result=await ml.run({...b,op});
-     if(op==='predict'){
-    const created = new Date().toISOString();
-
-    db.exec('BEGIN IMMEDIATE');
-
-    try {
-        const record = db.prepare(
-            'INSERT INTO analyses(session_id,model,result,created) VALUES(?,?,?,?)'
-        ).run(
-            b.session_id,
-            b.model,
-            JSON.stringify(result),
-            created
-        );
-
-        result.analysis_id = Number(record.lastInsertRowid);
-
-        const labels = [...new Set(
-            result.predictions
-                .filter(p => p.label !== 'normal')
-                .map(p => p.label)
-        )];
-
-        const insertEvent = db.prepare(
-            'INSERT INTO events(session_id,label,source,created) VALUES(?,?,?,?)'
-        );
-
-        for(const label of labels){
-            insertEvent.run(
-                b.session_id,
-                `${label} · analyse ${result.analysis_id} · ${b.model} · expérimental`,
-                'ml_experimental',
-                created
-            );
-        }
-
-        db.exec('COMMIT');
-
-    } catch(error) {
-        db.exec('ROLLBACK');
-        throw error;
-    }
+   if(op==='predict'){
+    const current = auth.current(req);
+    if(!current || current.id!==account.id)return send(res,401,denied);
+    if(!permits(current.role,req.method,route)||!hasExamScope(current,route,b))return send(res,403,forbidden);
+    audit.record(current,'analysis.persist',()=>{
+     const created = new Date().toISOString();
+     const record = db.prepare(
+      'INSERT INTO analyses(session_id,model,result,created) VALUES(?,?,?,?)'
+     ).run(b.session_id,b.model,JSON.stringify(result),created);
+     result.analysis_id = Number(record.lastInsertRowid);
+     const labels = new Set(result.predictions.filter(p=>p.label!=='normal').map(p=>p.label));
+     const insert = db.prepare('INSERT INTO events(session_id,label,source,created) VALUES(?,?,?,?)');
+     for(const label of labels){
+      insert.run(b.session_id,`${label} · analyse ${result.analysis_id} · ${b.model} · expérimental`,'ml_experimental',created);
+     }
+     return {id:result.analysis_id,sessionId:b.session_id};
+    });
    }
    return send(res,200,result);
   }
   if(url.pathname==='/api/rooms'){
    valid(typeof b.name==='string'&&b.name.trim().length>0&&b.name.length<100,'Nom de salle requis');valid(Number.isInteger(b.capacity)&&b.capacity>0&&b.capacity<=1000,'Capacité : 1 à 1000');
-   db.prepare('INSERT INTO rooms(name,capacity,camera) VALUES(?,?,?)').run(b.name.trim(),b.capacity,String(b.camera||'').slice(0,100));
+   audit.record(account,'room.create',()=>{
+    const row=db.prepare('INSERT INTO rooms(name,capacity,camera) VALUES(?,?,?)')
+     .run(b.name.trim(),b.capacity,String(b.camera||'').slice(0,100));
+    return {id:Number(row.lastInsertRowid)};
+   });
   }else if(url.pathname==='/api/rooms/delete'){
-   valid(!db.prepare('SELECT id FROM sessions WHERE room_id=?').get(b.id),'Cette salle possède des sessions');db.prepare('DELETE FROM rooms WHERE id=?').run(b.id);
+   audit.record(account,'room.delete',()=>{
+    valid(!db.prepare('SELECT id FROM sessions WHERE room_id=?').get(b.id),'Cette salle possède des sessions');
+    const row=db.prepare('DELETE FROM rooms WHERE id=? RETURNING id').get(b.id);
+    return row ? {id:row.id} : null;
+   });
   }else if(url.pathname==='/api/sessions'){
    valid(db.prepare('SELECT id FROM rooms WHERE id=?').get(b.room_id),'Salle inexistante');valid(typeof b.subject==='string'&&b.subject.trim(),'Matière requise');
    valid(Number.isFinite(Date.parse(b.start))&&Number.isFinite(Date.parse(b.end))&&Date.parse(b.end)>Date.parse(b.start),'Créneau invalide');
    const start=new Date(b.start).toISOString(),end=new Date(b.end).toISOString();
-   valid(!db.prepare('SELECT id FROM sessions WHERE room_id=? AND start<? AND end>?').get(b.room_id,end,start),'Conflit : salle déjà réservée sur ce créneau');
-   db.prepare('INSERT INTO sessions(room_id,subject,start,end) VALUES(?,?,?,?)').run(b.room_id,b.subject.slice(0,120),start,end);
-  }else if(url.pathname==='/api/allocate'){
-   const s=db.prepare('SELECT sessions.*,rooms.capacity FROM sessions JOIN rooms ON rooms.id=sessions.room_id WHERE sessions.id=?').get(b.session_id);valid(s,'Session inexistante');
-   const students=db.prepare('SELECT * FROM students ORDER BY last_name,first_name,id').all();valid(students.length<=s.capacity,`Capacité insuffisante : ${students.length} étudiants / ${s.capacity} places`);
-   db.exec('BEGIN');try{db.prepare('DELETE FROM assignments WHERE session_id=?').run(s.id);students.forEach((v,i)=>db.prepare('INSERT INTO assignments VALUES(?,?,?)').run(s.id,v.id,i+1));db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
-  }else if(url.pathname==='/api/simulate'){
-   valid(db.prepare('SELECT id FROM sessions WHERE id=?').get(b.session_id),'Choisissez une session');
-   db.prepare('INSERT INTO events(session_id,label,source,created) VALUES(?,?,?,?)').run(b.session_id,'Téléphone visible — exemple','simulation',new Date().toISOString());
- }else if(url.pathname==='/api/review'){
-    valid(
-        Number.isSafeInteger(b.id) && b.id > 0,
-        'Identifiant événement invalide'
-    );
-
-    valid(
-        ['Écartée', 'À examiner'].includes(b.status),
-        'Décision invalide'
-    );
-
-    const result = db.prepare(
-        'UPDATE events SET status=? WHERE id=?'
-    ).run(b.status,b.id);
-
-    if(Number(result.changes) === 0){
-        return send(res,404,{
-            error:'Événement introuvable'
-        });
-    }
+   audit.record(account,'exam.book',()=>{
+    valid(!db.prepare('SELECT id FROM sessions WHERE room_id=? AND start<? AND end>?').get(b.room_id,end,start),'Conflit : salle déjà réservée sur ce créneau');
+    const row=db.prepare('INSERT INTO sessions(room_id,subject,start,end) VALUES(?,?,?,?)')
+     .run(b.room_id,b.subject.slice(0,120),start,end);
+    return {id:Number(row.lastInsertRowid)};
+   });
+  }else if(route==='/api/allocate'){
+   audit.record(account,'exam.allocate',()=>{
+    const exam=db.prepare('SELECT sessions.*,rooms.capacity FROM sessions JOIN rooms ON rooms.id=sessions.room_id WHERE sessions.id=?').get(b.session_id);
+    valid(exam,'Session inexistante');
+    const students=db.prepare('SELECT id FROM students ORDER BY last_name,first_name,id').all();
+    valid(students.length<=exam.capacity,`Capacité insuffisante : ${students.length} étudiants / ${exam.capacity} places`);
+    db.prepare('DELETE FROM assignments WHERE session_id=?').run(exam.id);
+    const insert=db.prepare('INSERT INTO assignments VALUES(?,?,?)');
+    students.forEach((student,i)=>insert.run(exam.id,student.id,i+1));
+    return {id:exam.id};
+   });
+  }else if(route==='/api/simulate'){
+   audit.record(account,'event.simulate',()=>{
+    valid(db.prepare('SELECT id FROM sessions WHERE id=?').get(b.session_id),'Choisissez une session');
+    const row=db.prepare('INSERT INTO events(session_id,label,source,created) VALUES(?,?,?,?)')
+     .run(b.session_id,'Téléphone visible — exemple','simulation',new Date().toISOString());
+    return {id:Number(row.lastInsertRowid),sessionId:b.session_id};
+   });
+  }else if(route==='/api/review'){
+   valid(Number.isSafeInteger(b.id)&&b.id>0,'Identifiant événement invalide');
+   valid(['Écartée','À examiner'].includes(b.status),'Décision invalide');
+   const entry=audit.record(account,'event.review',()=>{
+    const event=db.prepare('UPDATE events SET status=? WHERE id=? RETURNING id,session_id').get(b.status,b.id);
+    return event ? {id:event.id,sessionId:event.session_id,decision:b.status} : null;
+   });
+   if(!entry)return send(res,404,{error:'Événement introuvable'});
   }else return send(res,404,{error:'Route inconnue'});
   return send(res,200,{ok:true});
  }

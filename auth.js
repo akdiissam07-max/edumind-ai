@@ -16,6 +16,7 @@ const reviewers = [...admins, role.proctor];
 const all = Object.values(role);
 const routes = new Map([
   ['GET /api/state', all],
+  ['GET /api/audit', [...admins, role.auditor]],
   ['GET /api/auth/me', all],
   ['POST /api/auth/logout', all],
   ['POST /api/auth/revoke-sessions', all],

@@ -41,3 +41,11 @@ Régression ML terminée : 2 tests de pipeline et 8 contrôles d'intégration r�
 dfb2639 est publié. Le lot local suivant corrige la collision des gestionnaires du menu dans public/app.js et ajoute tests/browser_mfa.cjs et tests/test_backup_restore.py. Le scénario Chrome et le scénario SQLite/clé MFA ont réussi sur bases temporaires. Le guide docs/security.md décrit les commandes, l'invalidation des sessions au moment de la restauration et la protection séparée de la clé.
 
 Prochaine action : étendre l'audit des mutations métier, la recette navigateur des examens et la CI, puis préparer un lot dédié. La publication du lot de recette reste soumise à autorisation.
+
+## Journal d’audit métier
+
+a367b07 est publié sur main. Le lot local suivant ajoute business-audit.js et intègre la journalisation dans server.js et le RBAC dans auth.js. L'API GET /api/audit et les règles d'atomicité figurent dans docs/security.md. Les tests sont dans tests/test_business_api.py, tests/test_backup_restore.py et ml/test_api.py. Les suites utilisent des bases temporaires et les archives de test sont isolées. La publication de ce lot nécessite une autorisation distincte.
+
+Prochaine action : convenir de la rétention et de l'archivage, puis couvrir les mutations des futurs modules étudiants et examens lorsque leurs routes seront ajoutées.
+
+Régression vérifiée : 33 tests Python, 4 tests Node, 9 contrôles HTTP/ML. Commit local du lot : « feat(audit): log business mutations atomically ». L'interface d'audit reste à prévoir si une consultation hors API est souhaitée.
