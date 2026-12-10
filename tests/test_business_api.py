@@ -10,7 +10,7 @@ import unittest
 import urllib.request
 import urllib.error
 from pathlib import Path
-from auth_fixture import login, provision, TEST_PASSWORD
+from auth_fixture import login, provision, fixture_otp, TEST_PASSWORD
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,7 +36,7 @@ class BusinessApiTests(unittest.TestCase):
             ),
         }
 
-        provision(ROOT, env)
+        secret = provision(ROOT, env)
         self.process = subprocess.Popen(
             ["node", "server.js"],
             cwd=ROOT,
@@ -52,7 +52,7 @@ class BusinessApiTests(unittest.TestCase):
                 self.fail("Le serveur de test a quitte")
 
             try:
-                self.opener = login(self.base)
+                self.opener = login(self.base, otp=fixture_otp(secret))
                 status, state = self.request("/api/state")
                 if status == 200:
                     return
@@ -336,6 +336,49 @@ class BusinessApiTests(unittest.TestCase):
         self.assertEqual(self.request("/api/review", {"id": foreign_event, "status": "Écartée"})[0], 403)
         self.assertEqual(self.request("/api/auth/logout", {})[0], 200)
         self.assertEqual(self.request("/api/state")[0], 401)
+
+    def test_admin_mfa_required_through_http(self):
+        with self.assertRaises(urllib.error.HTTPError) as denied:
+            login(self.base)
+        self.assertEqual(denied.exception.code, 401)
+
+    def test_superadmin_revokes_another_account(self):
+        username = "fixture-auditor"
+        status, account = self.request("/api/auth/accounts", {
+            "username": username, "role": "auditor", "password": TEST_PASSWORD,
+        })
+        self.assertEqual(status, 201, account)
+        superadmin = self.opener
+        self.opener = login(self.base, username)
+        session_one = self.opener
+        session_two = login(self.base, username)
+        self.assertEqual(self.request("/api/auth/revoke-sessions", {"account_id": 1})[0], 403)
+        self.opener = superadmin
+        self.assertEqual(self.request("/api/auth/revoke-sessions", {"account_id": account["id"]})[0], 200)
+        for session in (session_one, session_two):
+            self.opener = session
+            self.assertEqual(self.request("/api/state")[0], 401)
+
+    def test_offline_recovery_revokes_and_replaces_password(self):
+        username = "recoverable-user"
+        status, _ = self.request("/api/auth/accounts", {
+            "username": username, "role": "auditor", "password": TEST_PASSWORD,
+        })
+        self.assertEqual(status, 201)
+        self.opener = login(self.base, username)
+        replacement = TEST_PASSWORD + " recovered"
+        subprocess.run(
+            ["node", "auth-admin.js", "--recover-password", username],
+            input=replacement.encode(), cwd=ROOT,
+            env={**os.environ, "EXAMWATCH_DATA_DIR": self.directory.name},
+            capture_output=True, check=True,
+        )
+        self.assertEqual(self.request("/api/state")[0], 401)
+        with self.assertRaises(urllib.error.HTTPError) as denied:
+            login(self.base, username)
+        self.assertEqual(denied.exception.code, 401)
+        self.opener = login(self.base, username, replacement)
+        self.assertEqual(self.request("/api/auth/me")[1]["username"], username)
 
     def seed_database(self):
         return closing(sqlite3.connect(Path(self.directory.name) / "examwatch.sqlite"))

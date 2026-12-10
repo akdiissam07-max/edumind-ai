@@ -4,6 +4,7 @@ const path=require('node:path');
 const {DatabaseSync}=require('node:sqlite');
 const ml=require('./ml-bridge');
 const {createAuth, knownRoute, permits, cookie}=require('./auth');
+const {readKey}=require('./mfa');
 const dataDir=process.env.EXAMWATCH_DATA_DIR||path.join(__dirname,'data');
 fs.mkdirSync(dataDir,{recursive:true});
 const db=new DatabaseSync(path.join(dataDir,'examwatch.sqlite'));
@@ -69,7 +70,7 @@ db.exec(`
     db.exec('ROLLBACK');
     throw error;
 }
-const auth = createAuth(db);
+const auth = createAuth(db,Date.now,()=>readKey(dataDir));
 db.exec(`CREATE TABLE IF NOT EXISTS auth_exam_assignments (
  session_id INTEGER NOT NULL REFERENCES sessions(id),
  account_id INTEGER NOT NULL REFERENCES auth_accounts(id),
@@ -145,7 +146,7 @@ http.createServer(async(req,res)=>{
    if(now-loginWindow>=60_000){loginWindow=now;loginAttempts=0;}
    if(loginAttempts>=30){res.setHeader('Retry-After','60');return send(res,429,{error:'Réessayez dans une minute'});}
    loginAttempts++;
-   const session=await auth.login(b.username,b.password);
+   const session=await auth.login(b.username,b.password,b.otp);
    if(!session)return send(res,401,{error:'Identifiants invalides'});
    res.setHeader('Set-Cookie',cookie(session.token));
    return send(res,200,session.account);
@@ -153,6 +154,12 @@ http.createServer(async(req,res)=>{
   if(route==='/api/auth/logout'){
    auth.logout(req,account);
    res.setHeader('Set-Cookie',cookie('',0));
+   return send(res,200,{ok:true});
+  }
+  if(route==='/api/auth/revoke-sessions'){
+   const id=b.account_id ?? account.id;
+   if(!auth.revokeSessions(account,id,req))return send(res,403,forbidden);
+   if(id===account.id)res.setHeader('Set-Cookie',cookie('',0));
    return send(res,200,{ok:true});
   }
   if(route==='/api/auth/accounts'){

@@ -9,7 +9,7 @@ Audit local sur la base du commit d3a360b. Le port 3100 était occupé par un pr
 | SQLite | Initialisation atomique, migration conservatrice, rollback et concurrence. | Sauvegarde/restauration vérifiées avant livraison. |
 | Vidéo et laboratoire | Vidéo locale, cadrage manuel, annotation et quatre modèles. | Flux autorisés, suivi temporaire et étude CPU/GPU évalués. |
 | Évaluation OEP | Pilotes et évaluation sur neuf examens complets publiés. | Mesurer la généralisation et valider les trois classes du laboratoire. |
-| Sécurité | Écoute locale, connexion et sessions SQLite, RBAC API, périmètre des examens pour les surveillants. | MFA, récupération de compte, révocation administrative et validation navigateur. |
+| Sécurité | Écoute locale, connexion et sessions SQLite, RBAC API, périmètre des examens pour les surveillants. | Audit métier, sauvegarde/restauration de la clé MFA et validation navigateur. |
 | Interface et CI | Interface locale existante. Pas de suite navigateur ni workflow CI repéré à l'audit. | Tester les parcours et automatiser les contrôles Windows/Linux. |
 
 ## Correctif SQLite
@@ -39,7 +39,7 @@ Base inspectée : 1947c10. Les 24 tests métier de référence ont été relanc�
 | Domaine | Critères fermés et critères restant à vérifier |
 |---|---|
 | Fonctionnel | Réservations, capacité et affectations vérifiées côté API. CRUD étudiants, CSV, groupes et calendrier complet à réaliser. |
-| Sécurité | Session locale, expiration, déconnexion, droits des cinq rôles, contrôle des examens affectés. MFA, réinitialisation et révocation administrative restent ouverts. |
+| Sécurité | Session locale, expiration, déconnexion, droits des cinq rôles, contrôle des examens affectés. MFA, récupération opérateur et révocation ajoutés. Audit métier et validation navigateur restent ouverts. |
 | Qualité | Suites métier, SQLite et ML. Couverture, navigateur, restauration et CI multiplateforme restent ouverts. |
 | ML | Benchmark OEP complet et rapport reproductible. Généralisation, calibration, trois classes et mesures GPU restent ouvertes. |
 | Interface | Connexion locale et écrans historiques. Administration web, contrôle d'accessibilité, responsive et validation navigateur restent ouverts. |
@@ -56,12 +56,21 @@ Barème local : chaque critère ci-dessous pèse un point dans son domaine. Le t
 | Indicateur | Vérifiés | Restants | Score |
 |---|---|---|---:|
 | Fonctionnel | conflits horaires, capacité, affectation, revue API | CRUD étudiants, CSV, calendrier complet | 4/7 |
-| Sécurité | session et expiration, déconnexion, matrice RBAC et affectation | MFA, récupération, révocation administrative, audit métier | 3/7 |
+| Sécurité | session et expiration, déconnexion, matrice RBAC et affectation, MFA, récupération, révocation administrative | audit métier | 6/7 |
 | Qualité | tests métier, migrations SQLite et rollback | couverture, restauration, tests navigateur, CI Windows/Linux | 2/6 |
 | Machine Learning | séparation par participant, quatre modèles, faux positifs par heure | calibration, validation trois classes, mesures GPU et généralisation | 3/6 |
 | Interface | écrans salles, affectations, revue présents dans le code | parcours de connexion vérifié en navigateur, accessibilité, administration web, responsive vérifié | 3/7 |
 | Documentation | README, UML, rapport OEP, matrice des droits, reprise | guides utilisateur et administrateur, manuel de sauvegarde, scénario jury | 5/8 |
 | Démonstration | API métier et ML testées sur données isolées | recette navigateur intégrale, scénario jury, installation neuve validée | 1/4 |
-| Production | service limité à la boucle locale | MFA, déploiement HTTPS, procédure de sauvegarde validée, validation externe | 1/5 |
+| Production | service limité à la boucle locale, MFA administrateur | déploiement HTTPS, procédure de sauvegarde validée, validation externe | 2/5 |
 
 Vérification après intégration : 26 tests métier, 2 tests Node d'authentification, 2 tests du pipeline ML et 8 contrôles HTTP/ML réussis. Une régression 404/403 détectée par les tests a été corrigée et la suite a été relancée. Écran non vérifié dans un navigateur.
+
+
+### Renforcement des comptes privilégiés
+
+Le socle d'authentification 7e7947f est publié. Le lot suivant ajoute le MFA TOTP des administrateurs, la protection des secrets par clé locale, l'anti-rejeu transactionnel et le rejet des anciens cookies administrateur. L'opérateur local peut remplacer un mot de passe ou un enrôlement MFA. Le changement révoque les sessions. L'usager peut fermer ses propres sessions et le super administrateur celles d'un autre compte.
+
+Vérifications de ce lot : quatre tests unitaires d'authentification et 29 tests métier réussis. Aucune action menée sur les comptes de la base utilisateur. L'audit métier exhaustif, la validation navigateur et la recette de sauvegarde/restauration restent à faire.
+
+Régression ML après MFA : 2 tests de pipeline et 8 contrôles d'intégration HTTP/ML réussis, authentification effectuée avec un compte temporaire inscrit au MFA.

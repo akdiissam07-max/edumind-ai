@@ -26,3 +26,12 @@ Le serveur maintient son écoute sur 127.0.0.1. Fichiers principaux : auth.js, a
 Prochaine action : partir des nouveaux tests de sessions, définir les critères de révocation administrative et de récupération de compte avec MFA, puis ajouter leurs tests avant leur intégration. Toutes les vérifications doivent conserver la base utilisateur intacte. La publication distante de ce lot nécessite une autorisation distincte.
 
 Tests exécutés : node --test tests/auth.test.js ; Python unittest discover -s tests ; ml/test_api.py ; ml/test_pipeline.py. Résultats : 2 Node, 26 métier, 8 contrôles d'intégration et 2 pipeline réussis. Tests sur SQLite isolée et données synthétiques. Lot local : « feat(auth): protect local API with sessions and scoped roles ». Le fichier non suivi import sqlite3 reste intact.
+
+
+## Lot MFA et récupération
+
+Le commit 7e7947f est sur main distant. Le lot suivant ajoute mfa.js, les procédures hors ligne d'auth-admin.js, le contrôle admin dans auth.js, le formulaire OTP et l'endpoint de révocation. Le guide docs/security.md décrit le reprovisionnement des administrateurs existants et la protection de la clé locale. Les 29 tests métier et 4 tests unitaires d'authentification passent. Le navigateur et la restauration de la clé n'ont pas été validés.
+
+Prochaine action : auditer le journal de mutations métier et ajouter une recette de restauration de SQLite et de la clé MFA dans un répertoire temporaire. Pour préparer un essai de connexion sur une instance neuve, provisionner puis inscrire un compte de test via auth-admin.js sur un EXAMWATCH_DATA_DIR isolé. Le nouveau lot reste local jusqu'à autorisation de publication.
+
+Régression ML terminée : 2 tests de pipeline et 8 contrôles d'intégration réussis. Commandes de vérification : node --test tests/auth.test.js ; Python unittest discover -s tests ; ml/test_api.py ; ml/test_pipeline.py avec OpenCV.

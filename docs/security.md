@@ -9,10 +9,11 @@ Dans le dépôt, sous PowerShell, choisir une phrase secrète d'au moins 14 octe
 ```powershell
 $secret = Read-Host -MaskInput 'Phrase secrète du premier compte'
 try { $secret | node auth-admin.js administrateur } finally { Remove-Variable secret }
+node auth-admin.js --enroll-mfa administrateur
 npm start
 ```
 
-Ouvrir http://localhost:3100. Pour une autre base, définir EXAMWATCH_DATA_DIR avant le provisionnement et le lancement. Les comptes supplémentaires et affectations passent par les routes ci-dessous.
+Le terminal affiche une seule fois la clé d'inscription en Base32. À l'abri des regards, l'ajouter à un authentificateur TOTP avec SHA-1, 6 chiffres et une période de 30 secondes. Ne pas consigner la clé de configuration dans un ticket ou un journal. Ouvrir http://localhost:3100 et saisir le code affiché par l'authentificateur. Les comptes admin et superadmin existants doivent aussi être inscrits. Une ancienne session administrateur, ouverte avant le MFA, cesse de donner accès à l'API au redémarrage du nouveau serveur. Pour une autre base, définir EXAMWATCH_DATA_DIR avant le provisionnement et le lancement. Les comptes supplémentaires et affectations passent par les routes ci-dessous.
 
 | Opération | Super administrateur | Administrateur | Responsable des examens | Surveillant | Auditeur |
 |---|---|---|---|---|---|
@@ -23,9 +24,26 @@ Ouvrir http://localhost:3100. Pour une autre base, définir EXAMWATCH_DATA_DIR a
 | Annotation et entraînement | Oui | Oui | | | |
 | Analyse, simulation et revue | Oui | Oui | | Examens affectés | |
 
-- POST /api/auth/login avec username et password. Le cookie est renvoyé avec le profil.
+- POST /api/auth/login avec username, password et otp pour les comptes administrateurs. Le cookie est renvoyé avec le profil.
 - GET /api/auth/me, puis POST /api/auth/logout avec un objet JSON vide.
 - POST /api/auth/accounts avec username, role et password. Rôles acceptés : superadmin, admin, exam_manager, proctor, auditor. Nom en minuscules de 3 à 40 caractères.
 - POST /api/auth/assign avec session_id et account_id. Le compte doit être un surveillant.
 
-Les rôles et l'affectation sont contrôlés côté serveur. Le journal couvre les connexions, déconnexions, créations de comptes et affectations de surveillants. Avant un pilote, il reste à ajouter MFA administrateur, réinitialisation sécurisée, désactivation des comptes, gestion de toutes les sessions, audit métier complet, rotation/rétention des journaux, sauvegarde/restauration, limitation persistante et procédure HTTPS.
+- POST /api/auth/revoke-sessions avec un objet vide ferme toutes les sessions du compte courant. Le super administrateur peut fournir account_id pour révoquer les sessions d'un autre compte.
+
+## Récupération et révocation
+
+Un opérateur local qui contrôle la machine et les fichiers du service doit vérifier l'identité du demandeur par la procédure de l'établissement. Il peut ensuite remplacer le mot de passe sans l'inscrire dans la ligne de commande. Utiliser PowerShell 7 et le même EXAMWATCH_DATA_DIR que le serveur.
+
+```powershell
+$secret = Read-Host -MaskInput 'Nouvelle phrase secrète'
+try { $secret | node auth-admin.js --recover-password nom-du-compte } finally { Remove-Variable secret }
+```
+
+Le changement de mot de passe révoque toutes les sessions du compte et conserve son inscription MFA. En cas de perte de l'authentificateur, l'opérateur peut renouveler l'inscription avec `node auth-admin.js --enroll-mfa nom-du-compte`. Cette opération invalide l'ancienne clé TOTP et toutes les sessions. Elle exige la remise de la nouvelle clé sur un canal de confiance. Il n'existe pas de récupération à distance en libre-service.
+
+Les secrets TOTP sont chiffrés par AES-256-GCM. Le fichier local `auth-mfa.key` est exclu de Git et doit être protégé par les permissions du dossier utilisateur sous Windows. Sauvegarder la clé séparément de SQLite sous contrôle d'accès. Sa perte impose une réinscription des comptes privilégiés. Les codes TOTP sont acceptés à une période près pour tolérer un faible décalage d'horloge. Une période acceptée ne peut plus ouvrir une nouvelle session pour le même compte. Une révocation bloque les requêtes suivantes, sans annuler les traitements déjà entrés dans le serveur.
+
+Le journal couvre l'inscription MFA, le remplacement hors ligne, les connexions et les révocations, sans stocker de codes TOTP ou de mots de passe. L'audit métier exhaustif, la limitation persistante, la recette navigateur et la procédure HTTPS restent à vérifier avant un pilote.
+
+Références : [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) et [recommandations OWASP sur la récupération de compte](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).

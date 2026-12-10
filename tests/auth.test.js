@@ -38,3 +38,57 @@ test('all five roles have explicit route rights and unknown routes default to de
   assert.equal(permits('proctor','POST','/api/sessions'), false);
   assert.equal(permits('auditor','POST','/api/review'), false);
 });
+
+test('MFA is mandatory for privileged accounts, and a TOTP interval is consumed once', async () => {
+  const { totp } = require('../mfa');
+  const db = new DatabaseSync(':memory:');
+  const time = 59_000;
+  const seed = Buffer.from('12345678901234567890');
+  assert.equal(totp(seed, 1, 8), '94287082');
+  const auth = createAuth(db, () => time, () => Buffer.alloc(32, 7));
+  try {
+    const account = await auth.createAccount('rootuser', 'superadmin', password);
+    const oldToken = 'a'.repeat(64);
+    const oldDigest = require('node:crypto').createHash('sha256').update(oldToken).digest('hex');
+    db.prepare('INSERT INTO auth_sessions VALUES(?,?,?)').run(oldDigest, account.id, time + 1000);
+    assert.equal(auth.current({ headers: { cookie: 'edumind_session=' + oldToken } }), undefined);
+    assert.equal(await auth.login('rootuser', password, totp(seed, 1)), null);
+    auth.enrollMfa(account.username, seed);
+    assert.equal(await auth.login('rootuser', password), null);
+    assert.equal(await auth.login('rootuser', password, '000000'), null);
+    const code = totp(seed, 1);
+    const attempts = await Promise.all([auth.login('rootuser', password, code), auth.login('rootuser', password, code)]);
+    assert.equal(attempts.filter(Boolean).length, 1);
+    assert.notEqual(db.prepare('SELECT sealed_secret FROM auth_mfa').get().sealed_secret, seed.toString('hex'));
+    const active = attempts.find(Boolean);
+    const enrolled = db.prepare('SELECT sealed_secret FROM auth_mfa').get().sealed_secret;
+    await auth.recoverPassword(account.username, password + ' renouvelée');
+    assert.equal(db.prepare('SELECT sealed_secret FROM auth_mfa').get().sealed_secret, enrolled);
+    assert.equal(await auth.login(account.username, password + ' renouvelée'), null);
+    assert.equal(auth.current({ headers: { cookie: 'edumind_session=' + active.token } }), undefined);
+    auth.enrollMfa(account.username, Buffer.alloc(20, 17));
+    assert.equal(await auth.login(account.username, password + ' renouvelée', code), null);
+  } finally { db.close(); }
+});
+
+test('password recovery and administrative revocation invalidate existing sessions', async () => {
+  const db = new DatabaseSync(':memory:');
+  const auth = createAuth(db);
+  try {
+    const alice = await auth.createAccount('alice', 'auditor', password);
+    const bob = await auth.createAccount('bob', 'auditor', password);
+    const before = await auth.login('alice', password);
+    const request = token => ({ headers: { cookie: 'edumind_session=' + token } });
+    assert.equal(auth.revokeSessions(bob, alice.id), false);
+    assert.equal(auth.current(request(before.token)).id, alice.id);
+    const replacement = password + ' différente';
+    await auth.recoverPassword('alice', replacement);
+    assert.equal(auth.current(request(before.token)), undefined);
+    assert.equal(await auth.login('alice', password), null);
+    const first = await auth.login('alice', replacement);
+    const second = await auth.login('alice', replacement);
+    assert.equal(auth.revokeSessions(alice, alice.id), true);
+    assert.equal(auth.current(request(first.token)), undefined);
+    assert.equal(auth.current(request(second.token)), undefined);
+  } finally { db.close(); }
+});

@@ -15,7 +15,7 @@ from test_pipeline import fixture,encode
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'tests'))
-from auth_fixture import login, provision
+from auth_fixture import login, provision, fixture_otp
 BASE='http://127.0.0.1:3110'
 
 def request(route,body=None):
@@ -27,13 +27,13 @@ def request(route,body=None):
 
 with tempfile.TemporaryDirectory() as directory:
     env={**os.environ,'PORT':'3110','EXAMWATCH_DATA_DIR':directory,'EXAMWATCH_ML_DATA':str(Path(directory)/'ml'),'EXAMWATCH_PYTHON':sys.executable}
-    provision(ROOT,env)
+    secret = provision(ROOT,env)
     process=subprocess.Popen(['node','server.js'],cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
     try:
         for _ in range(50):
             if process.poll() is not None:raise RuntimeError(process.stderr.read().decode())
             try:
-                opener=login(BASE)
+                opener=login(BASE, otp=fixture_otp(secret))
                 request('/api/state')
                 break
             except OSError:time.sleep(.1)

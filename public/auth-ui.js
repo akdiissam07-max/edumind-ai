@@ -18,7 +18,22 @@ async function authenticate() {
         const result = await post('logout', {});
         if (result.ok || result.status === 401) location.reload();
       };
-      document.querySelector('#sidebar nav').append(logout);
+      const revoke = document.createElement('button');
+      revoke.textContent = 'Fermer toutes mes sessions';
+      revoke.onclick = async () => {
+        if (!confirm('Fermer toutes les sessions de ton compte ?')) return;
+        revoke.disabled = true;
+        try {
+          const result = await post('revoke-sessions', {});
+          if (result.ok || result.status === 401) location.reload();
+          else alert('Impossible de fermer les sessions.');
+        } catch {
+          alert('Service de connexion indisponible.');
+        } finally {
+          revoke.disabled = false;
+        }
+      };
+      document.querySelector('#sidebar nav').append(logout, revoke);
       for (const source of ['/app.js', '/ml-ui.js']) {
         await new Promise((resolve, reject) => {
           const script = document.createElement('script');
@@ -47,6 +62,7 @@ async function authenticate() {
       message.textContent = 'Service de connexion indisponible.';
     } finally {
       form.elements.password.value = '';
+      form.elements.otp.value = '';
       button.disabled = false;
     }
   };
