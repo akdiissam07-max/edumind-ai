@@ -23,6 +23,20 @@ Les colonnes précision et rappel concernent les périodes annotées.
 
 Les métriques et matrices par vidéo sont dans [oep-results.json](oep-results.json). L’arbre obtient le F1 macro le plus élevé dans cet essai, avec 7 faux positifs sur 14 images négatives. Les autres modèles reproduisent la prédiction majoritaire. L’échantillon est limité au début des vidéos et les images voisines sont corrélées. Sur notre extrait, les trois sujets jouant un examen contribuent uniquement à la classe négative, ce qui peut confondre les conditions de prise de vue avec la classe. Ces résultats ne permettent pas d’estimer les performances sur un examen complet.
 
+## Deuxième essai sur 32 secondes par vidéo
+
+Les mêmes neuf vidéos et partitions ont été conservées. Le téléchargement des octets 4 194 304 à 8 388 607 a étendu chaque archive partielle à 8 Mio. Les quatre modèles ont été réentraînés avec la même configuration et une image toutes les deux secondes. Le test contient 48 images (14 positives) sur trois participants. L’entraînement contient 80 images (12 positives) et la validation en contient 16 (7 positives).
+
+| Modèle | F1 macro | Vrais positifs sur 14 | Faux positifs sur 34 |
+|---|---:|---:|---:|
+| KNN | 0,323 | 5 | 23 |
+| SVM | 0,415 | 0 | 0 |
+| Arbre de décision | 0,521 | 2 | 2 |
+| CNN | 0,207 | 6 | 30 |
+| Référence majoritaire | 0,415 | 0 | 0 |
+
+L’arbre a le F1 macro le plus élevé, avec un rappel de 14,3 %. Le CNN retrouve six images annotées, avec 30 fausses alertes sur 34 images négatives. Les deux essais portent sur les mêmes participants et se recouvrent dans le temps. Les résultats du second essai sont dans [oep-extended-results.json](oep-extended-results.json). Pour le reproduire, utiliser les préfixes de 8 Mio et remplacer `--seconds 18` par `--seconds 32`.
+
 ## Reproduire
 
 Récupérer les fichiers webcam `*1.avi` et les annotations `gt.txt` pour les neuf sujets depuis [OEP sur Kaggle](https://www.kaggle.com/datasets/raajanwankhade/oep-dataset). Conserver les dossiers originaux `OEP database/subjectN`. Les préfixes utilisés ici correspondent aux octets 0 à 4194303 de chaque ZIP individuel renvoyé par le téléchargement Kaggle. Le script peut lire ces préfixes enregistrés sous `*1.avi.zip`, ou les AVI complets une fois décompressés.
