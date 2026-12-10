@@ -20,6 +20,7 @@ from engine import CNN, features, classical_models
 SPLITS = {'train': (1, 2, 3, 10, 11), 'validation': (12,), 'test': (13, 14, 15)}
 LABELS = ['hors_intervalle_annote', 'intervalle_annote']
 STEP = 2  # secondes
+MIN_ALERT_SAMPLES = 2
 
 
 def seconds(value):
@@ -63,16 +64,19 @@ def decode(folder, limit, scratch):
     reader = cv2.VideoCapture(str(video))
     try:
         fps = reader.get(cv2.CAP_PROP_FPS)
-        duration = reader.get(cv2.CAP_PROP_FRAME_COUNT) / fps if fps > 0 else 0
+        expected_frames = int(reader.get(cv2.CAP_PROP_FRAME_COUNT))
+        duration = expected_frames / fps if fps > 0 else 0
         if not reader.isOpened() or not 0 < duration or not intervals:
             raise ValueError(f'Vidéo ou annotations illisibles : {folder.name}')
         if any(not 0 <= start <= end <= duration + 1 for start, end in intervals):
             raise ValueError(f'Annotation hors durée : {folder.name} ({duration:.1f} s)')
         frames, labels = [], []
-        window = int(duration) if limit is None else min(limit, int(duration))
+        window = duration if limit is None else min(limit, int(duration))
         frame_index = -1
-        for time in range(0, window, STEP):
+        for time in range(0, int(np.ceil(window)), STEP):
             target = round(time * fps)
+            if target >= expected_frames:
+                break
             while frame_index < target:
                 if not reader.grab():
                     raise ValueError(f'Image illisible : {folder.name} à {time} s')
@@ -83,6 +87,13 @@ def decode(folder, limit, scratch):
             cropped = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             frames.append(cv2.resize(cropped, (32, 32), interpolation=cv2.INTER_AREA))
             labels.append(int(any(start <= time <= end for start, end in intervals)))
+        if limit is None:
+            # Validate the tail after the final sampled frame and check the AVI index.
+            while reader.grab():
+                frame_index += 1
+            if frame_index + 1 != expected_frames:
+                raise ValueError(f'Vidéo incomplète ou index incohérent : {folder.name}, '
+                                 f'{frame_index + 1}/{expected_frames} images')
     finally:
         reader.release()
     with source.open('rb') as handle:
@@ -108,6 +119,17 @@ def metrics(truth, predicted):
     }
 
 
+def alerts(truth, predicted, duration_seconds):
+    """Consecutive positive samples form one alert, with a two-sample minimum."""
+    edges = np.flatnonzero(np.diff(np.r_[0, predicted, 0]))
+    segments = [(start, end) for start, end in zip(edges[::2], edges[1::2])
+                if end - start >= MIN_ALERT_SAMPLES]
+    false_count = sum(not truth[start:end].any() for start, end in segments)
+    return {'alerts': len(segments), 'false_alerts': false_count,
+            'duration_seconds': duration_seconds,
+            'false_alerts_per_hour': false_count * 3600 / duration_seconds}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('dataset', type=Path, help='Dossier OEP database')
@@ -120,6 +142,10 @@ def main():
     report = {
         'dataset': 'MSU OEP, Kaggle v1', 'task': 'classification binaire par image',
         'labels': LABELS, 'sample_interval_seconds': STEP, 'partitions': {}, 'models': {},
+        'full_recordings': args.seconds is None,
+        'alert_rule': {'minimum_consecutive_positive_samples': MIN_ALERT_SAMPLES,
+                       'false_alert': 'positive run with no annotated positive sample',
+                       'denominator': 'total evaluated video hours'},
         'versions': {'python': platform.python_version(), 'numpy': np.__version__,
                      'opencv': cv2.__version__, 'scikit-learn': sklearn.__version__},
     }
@@ -166,8 +192,18 @@ def main():
         offset = 0
         for video in report['partitions']['test']:
             end = offset + sum(video['counts'])
-            result['by_test_video'][video['subject']] = metrics(test_y[offset:end], predicted[offset:end])
+            truth_clip, predicted_clip = test_y[offset:end], predicted[offset:end]
+            clip = metrics(truth_clip, predicted_clip)
+            clip['alert_metrics'] = alerts(truth_clip, predicted_clip, video['seconds_evaluated'])
+            result['by_test_video'][video['subject']] = clip
             offset = end
+        per_video = [clip['alert_metrics'] for clip in result['by_test_video'].values()]
+        duration = sum(clip['duration_seconds'] for clip in per_video)
+        false_count = sum(clip['false_alerts'] for clip in per_video)
+        result['alert_metrics'] = {
+            'alerts': sum(clip['alerts'] for clip in per_video), 'false_alerts': false_count,
+            'duration_seconds': duration, 'false_alerts_per_hour': false_count * 3600 / duration,
+        }
         report['models'][name] = result
         print(name, result['classification']['macro avg']['f1-score'], flush=True)
     args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
