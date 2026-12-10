@@ -61,3 +61,5 @@ Tests : node --test tests/audit-retention.test.js tests/auth.test.js (8 réussis
 Lot local sur 0ae2fb2 : auth.js, server.js, login-limiter.js et tests associés. L'API permet de lister les comptes et changer leur rôle ou leur état. Chaque changement effectif invalide leurs sessions. Le changement du mot de passe vérifie l'ancien secret et conserve le MFA. Les nouvelles routes sont réservées aux rôles appropriés. La matrice et la mesure Node V8 sont dans docs/security-validation.md.
 
 Prochaine action : normaliser les erreurs internes sans masquer les régressions, ajouter les limites ML et vérifier HTTPS/ACL, puis réaliser l'interface d'administration. La publication distante reste soumise à autorisation.
+
+Régression finale du lot 54cec63 : les 9 contrôles HTTP/ML et les 2 tests du pipeline ML ont réussi sur des données synthétiques isolées. Le lot et celui de rétention 0ae2fb2 sont locaux en attente d'autorisation de publication.
