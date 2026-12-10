@@ -58,8 +58,26 @@ http.createServer(async(req,res)=>{
   }else if(url.pathname==='/api/simulate'){
    valid(db.prepare('SELECT id FROM sessions WHERE id=?').get(b.session_id),'Choisissez une session');
    db.prepare('INSERT INTO events(session_id,label,source,created) VALUES(?,?,?,?)').run(b.session_id,'Téléphone visible — exemple','simulation',new Date().toISOString());
-  }else if(url.pathname==='/api/review'){
-   valid(['Écartée','À examiner'].includes(b.status),'Décision invalide');db.prepare('UPDATE events SET status=? WHERE id=?').run(b.status,b.id);
+ }else if(url.pathname==='/api/review'){
+    valid(
+        Number.isSafeInteger(b.id) && b.id > 0,
+        'Identifiant événement invalide'
+    );
+
+    valid(
+        ['Écartée', 'À examiner'].includes(b.status),
+        'Décision invalide'
+    );
+
+    const result = db.prepare(
+        'UPDATE events SET status=? WHERE id=?'
+    ).run(b.status,b.id);
+
+    if(Number(result.changes) === 0){
+        return send(res,404,{
+            error:'Événement introuvable'
+        });
+    }
   }else return send(res,404,{error:'Route inconnue'});
   return send(res,200,{ok:true});
  }
