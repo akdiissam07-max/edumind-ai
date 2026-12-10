@@ -3,6 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {DatabaseSync}=require('node:sqlite');
 const ml=require('./ml-bridge');
+const {createAuth, knownRoute, permits, cookie}=require('./auth');
 const dataDir=process.env.EXAMWATCH_DATA_DIR||path.join(__dirname,'data');
 fs.mkdirSync(dataDir,{recursive:true});
 const db=new DatabaseSync(path.join(dataDir,'examwatch.sqlite'));
@@ -68,16 +69,104 @@ db.exec(`
     db.exec('ROLLBACK');
     throw error;
 }
+const auth = createAuth(db);
+db.exec(`CREATE TABLE IF NOT EXISTS auth_exam_assignments (
+ session_id INTEGER NOT NULL REFERENCES sessions(id),
+ account_id INTEGER NOT NULL REFERENCES auth_accounts(id),
+ PRIMARY KEY(session_id, account_id)
+)`);
+let loginWindow = 0;
+let loginAttempts = 0;
+const forbidden = {error:'Accès refusé'};
+const denied = {error:'Connexion requise'};
+
+function visibleState(account) {
+ const scoped = account.role === 'proctor';
+ if (!scoped && account.role !== 'auditor') {
+  return Object.fromEntries(['rooms','sessions','students','assignments','events'].map(
+   table => [table, db.prepare(`SELECT * FROM ${table}`).all()]
+  ));
+ }
+ if (!scoped) {
+  return {rooms:db.prepare('SELECT * FROM rooms').all(), sessions:db.prepare('SELECT * FROM sessions').all(),
+   students:[], assignments:[], events:db.prepare('SELECT * FROM events').all()};
+ }
+ const examIds = 'SELECT session_id FROM auth_exam_assignments WHERE account_id=?';
+ return {
+  rooms:db.prepare(`SELECT * FROM rooms WHERE id IN (SELECT room_id FROM sessions WHERE id IN (${examIds}))`).all(account.id),
+  sessions:db.prepare(`SELECT * FROM sessions WHERE id IN (${examIds})`).all(account.id),
+  students:db.prepare(`SELECT * FROM students WHERE id IN (SELECT student_id FROM assignments WHERE session_id IN (${examIds}))`).all(account.id),
+  assignments:db.prepare(`SELECT * FROM assignments WHERE session_id IN (${examIds})`).all(account.id),
+  events:db.prepare(`SELECT * FROM events WHERE session_id IN (${examIds})`).all(account.id),
+ };
+}
+
+function hasExamScope(account, pathname, body) {
+ if (account.role !== 'proctor') return true;
+ const id = pathname === '/api/review'
+  ? (Number.isSafeInteger(body.id) && db.prepare('SELECT session_id FROM events WHERE id=?').get(body.id)?.session_id)
+  : body.session_id;
+ return Number.isSafeInteger(id) && !!db.prepare(
+  'SELECT 1 FROM auth_exam_assignments WHERE session_id=? AND account_id=?'
+ ).get(id, account.id);
+}
+
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
 const valid=(condition,message)=>{if(!condition)throw Error(message);};
 http.createServer(async(req,res)=>{
  try{
  const url=new URL(req.url,'http://localhost');
+ const route=url.pathname;
+ const host=req.headers.host || '';
+ if (!/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(host)) return send(res,400,{error:'Hôte invalide'});
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Referrer-Policy','no-referrer');
+ res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
+ const apiRequest = route.startsWith('/api/');
+ const login = req.method==='POST' && route==='/api/auth/login';
+ const account = apiRequest && !login ? auth.current(req) : null;
+ if (apiRequest) {
+  res.setHeader('Cache-Control','no-store');
+  if (!login && !account) return send(res,401,denied);
+  if (!login && !knownRoute(req.method,route)) return send(res,404,{error:'Route inconnue'});
+  if (!login && !permits(account.role,req.method,route)) return send(res,403,forbidden);
+  if (req.method==='POST' && req.headers.origin!==`http://${host}`) return send(res,400,{error:'Origine non autorisée'});
+  if (req.method==='GET' && route==='/api/auth/me') return send(res,200,account);
+ }
+
  if(url.pathname==='/api/ml/status'&&req.method==='GET')return send(res,200,await ml.run({op:'status'}));
- if(url.pathname==='/api/state'&&req.method==='GET')return send(res,200,Object.fromEntries(['rooms','sessions','students','assignments','events'].map(t=>[t,db.prepare(`SELECT * FROM ${t}`).all()])));
+ if(route==='/api/state'&&req.method==='GET')return send(res,200,visibleState(account));
  if(req.method==='POST'&&url.pathname.startsWith('/api/')){
-  valid(!req.headers.origin||req.headers.origin===`http://${req.headers.host}`,'Origine non autorisée');
+  if (!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')) return send(res,415,{error:'JSON requis'});
   let raw='';for await(const chunk of req){raw+=chunk;valid(raw.length<=(url.pathname.startsWith('/api/ml/')?8_000_000:32000),'Requête trop volumineuse');}const b=JSON.parse(raw);
+  if(!b || typeof b!=='object' || Array.isArray(b))return send(res,400,{error:'Objet JSON requis'});
+  if(login){
+   const now=Date.now();
+   if(now-loginWindow>=60_000){loginWindow=now;loginAttempts=0;}
+   if(loginAttempts>=30){res.setHeader('Retry-After','60');return send(res,429,{error:'Réessayez dans une minute'});}
+   loginAttempts++;
+   const session=await auth.login(b.username,b.password);
+   if(!session)return send(res,401,{error:'Identifiants invalides'});
+   res.setHeader('Set-Cookie',cookie(session.token));
+   return send(res,200,session.account);
+  }
+  if(route==='/api/auth/logout'){
+   auth.logout(req,account);
+   res.setHeader('Set-Cookie',cookie('',0));
+   return send(res,200,{ok:true});
+  }
+  if(route==='/api/auth/accounts'){
+   return send(res,201,await auth.createAccount(b.username,b.role,b.password,account.id));
+  }
+  if(route==='/api/auth/assign'){
+   valid(Number.isSafeInteger(b.session_id)&&Number.isSafeInteger(b.account_id),'Identifiants invalides');
+   valid(db.prepare('SELECT 1 FROM sessions WHERE id=?').get(b.session_id),'Examen introuvable');
+   valid(db.prepare("SELECT 1 FROM auth_accounts WHERE id=? AND role='proctor'").get(b.account_id),'Surveillant introuvable');
+   db.prepare('INSERT OR IGNORE INTO auth_exam_assignments VALUES (?,?)').run(b.session_id,b.account_id);
+   auth.audit(account.id,'exam.assigned:'+b.session_id);
+   return send(res,200,{ok:true});
+  }
+  if(!hasExamScope(account,route,b))return send(res,403,forbidden);
   if(url.pathname.startsWith('/api/ml/')){
    const op=url.pathname.split('/').pop();valid(['sample','train','predict'].includes(op),'Route ML inconnue');
    if(op==='predict')valid(db.prepare('SELECT id FROM sessions WHERE id=?').get(b.session_id),'Session inexistante');
@@ -168,7 +257,7 @@ http.createServer(async(req,res)=>{
   }else return send(res,404,{error:'Route inconnue'});
   return send(res,200,{ok:true});
  }
- const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
+ const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js','/auth-ui.js':'auth-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
  res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff'});res.end(fs.readFileSync(path.join(__dirname,'public',name)));
  }catch(e){send(res,400,{error:e.message.includes('UNIQUE')?'Ce nom existe déjà':e.message});}
 }).listen(Number(process.env.PORT||3100),'127.0.0.1',()=>console.log('ExamWatch : http://localhost:'+(process.env.PORT||3100)));

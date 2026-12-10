@@ -1,0 +1,55 @@
+'use strict';
+
+async function authenticate() {
+  const login = document.getElementById('login');
+  const form = document.getElementById('login-form');
+  const message = document.getElementById('login-message');
+  const post = (route, body) => fetch('/api/auth/' + route, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  try {
+    const response = await fetch('/api/auth/me');
+    if (response.ok) {
+      document.getElementById('sidebar').hidden = false;
+      document.getElementById('workspace').hidden = false;
+      const logout = document.createElement('button');
+      logout.textContent = 'Se déconnecter';
+      logout.onclick = async () => {
+        const result = await post('logout', {});
+        if (result.ok || result.status === 401) location.reload();
+      };
+      document.querySelector('#sidebar nav').append(logout);
+      for (const source of ['/app.js', '/ml-ui.js']) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = source;
+          script.onload = resolve;
+          script.onerror = reject;
+          document.body.append(script);
+        });
+      }
+      return;
+    }
+    if (response.status !== 401) message.textContent = 'Service de connexion indisponible.';
+  } catch {
+    message.textContent = 'Service de connexion indisponible.';
+  }
+  login.hidden = false;
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+      const response = await post('login', Object.fromEntries(new FormData(form)));
+      if (response.ok) location.reload();
+      else message.textContent = (await response.json()).error;
+    } catch {
+      message.textContent = 'Service de connexion indisponible.';
+    } finally {
+      form.elements.password.value = '';
+      button.disabled = false;
+    }
+  };
+}
+
+authenticate();

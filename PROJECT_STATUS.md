@@ -8,8 +8,8 @@ Audit local sur la base du commit d3a360b. Le port 3100 était occupé par un pr
 | Revue | Alertes simulées et ML distinguées, revue humaine et contrôle d'identifiant. | Journal des décisions, commentaires et permissions. |
 | SQLite | Initialisation atomique, migration conservatrice, rollback et concurrence. | Sauvegarde/restauration vérifiées avant livraison. |
 | Vidéo et laboratoire | Vidéo locale, cadrage manuel, annotation et quatre modèles. | Flux autorisés, suivi temporaire et étude CPU/GPU évalués. |
-| Évaluation OEP | Pilotes publiés, rapport local sur un sous-ensemble d'examens complets. | Vérifier les neuf vidéos et produire un rapport de test complet avec mesures événementielles. |
-| Sécurité | Écoute locale. Accès applicatif sans authentification. | Vérifier sessions, RBAC, autorisations par ressource et protections HTTP. |
+| Évaluation OEP | Pilotes et évaluation sur neuf examens complets publiés. | Mesurer la généralisation et valider les trois classes du laboratoire. |
+| Sécurité | Écoute locale, connexion et sessions SQLite, RBAC API, périmètre des examens pour les surveillants. | MFA, récupération de compte, révocation administrative et validation navigateur. |
 | Interface et CI | Interface locale existante. Pas de suite navigateur ni workflow CI repéré à l'audit. | Tester les parcours et automatiser les contrôles Windows/Linux. |
 
 ## Correctif SQLite
@@ -31,3 +31,37 @@ Sept AVI complets sont présents localement. L'essai reproduit les partitions hi
 
 
 Le benchmark sur les neuf AVI OEP complets a été exécuté. Les résultats et critères de reproduction figurent dans docs/oep-full-benchmark.md. La généralisation à d’autres salles et le benchmark des trois classes du laboratoire restent à évaluer.
+
+## Audit du développement avancé
+
+Base inspectée : 1947c10. Les 24 tests métier de référence ont été relancés avec succès. OEP : neuf enregistrements, 1 679 images de test sur 3 355,08 s. Le CNN retrouve 18 des 49 événements avec six fausses alertes. État Git initial : seul « import sqlite3 » était non suivi. Le fichier a été préservé.
+
+| Domaine | Critères fermés et critères restant à vérifier |
+|---|---|
+| Fonctionnel | Réservations, capacité et affectations vérifiées côté API. CRUD étudiants, CSV, groupes et calendrier complet à réaliser. |
+| Sécurité | Session locale, expiration, déconnexion, droits des cinq rôles, contrôle des examens affectés. MFA, réinitialisation et révocation administrative restent ouverts. |
+| Qualité | Suites métier, SQLite et ML. Couverture, navigateur, restauration et CI multiplateforme restent ouverts. |
+| ML | Benchmark OEP complet et rapport reproductible. Généralisation, calibration, trois classes et mesures GPU restent ouvertes. |
+| Interface | Connexion locale et écrans historiques. Administration web, contrôle d'accessibilité, responsive et validation navigateur restent ouverts. |
+| Documentation | README, UML, état et matrice d'accès. Guides complets et scénario jury restent ouverts. |
+| Démonstration | Installation historique, vidéo locale et revue humaine disponibles. Recette complète d'une installation neuve reste ouverte. |
+| Production | Aucun déploiement réseau. MFA, HTTPS, procédures de restauration, validation scientifique et conformité restent à vérifier. |
+
+Chaque domaine ci-dessus est suivi par critères vérifiés plutôt que par un pourcentage d'effort estimé.
+
+### Indicateurs mesurables du lot de reprise
+
+Barème local : chaque critère ci-dessous pèse un point dans son domaine. Le total par domaine est la somme des points vérifiés divisée par son nombre de critères. Le barème porte sur les critères listés et ne mesure ni la couverture de code ni l'effort total de la mission.
+
+| Indicateur | Vérifiés | Restants | Score |
+|---|---|---|---:|
+| Fonctionnel | conflits horaires, capacité, affectation, revue API | CRUD étudiants, CSV, calendrier complet | 4/7 |
+| Sécurité | session et expiration, déconnexion, matrice RBAC et affectation | MFA, récupération, révocation administrative, audit métier | 3/7 |
+| Qualité | tests métier, migrations SQLite et rollback | couverture, restauration, tests navigateur, CI Windows/Linux | 2/6 |
+| Machine Learning | séparation par participant, quatre modèles, faux positifs par heure | calibration, validation trois classes, mesures GPU et généralisation | 3/6 |
+| Interface | écrans salles, affectations, revue présents dans le code | parcours de connexion vérifié en navigateur, accessibilité, administration web, responsive vérifié | 3/7 |
+| Documentation | README, UML, rapport OEP, matrice des droits, reprise | guides utilisateur et administrateur, manuel de sauvegarde, scénario jury | 5/8 |
+| Démonstration | API métier et ML testées sur données isolées | recette navigateur intégrale, scénario jury, installation neuve validée | 1/4 |
+| Production | service limité à la boucle locale | MFA, déploiement HTTPS, procédure de sauvegarde validée, validation externe | 1/5 |
+
+Vérification après intégration : 26 tests métier, 2 tests Node d'authentification, 2 tests du pipeline ML et 8 contrôles HTTP/ML réussis. Une régression 404/403 détectée par les tests a été corrigée et la suite a été relancée. Écran non vérifié dans un navigateur.

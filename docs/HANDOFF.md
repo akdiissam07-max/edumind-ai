@@ -18,3 +18,11 @@ Le correctif SQLite est validé et commité (fedf32d). Audit et règles : f791fa
 
 
 Le benchmark sur les neuf AVI OEP complets a été exécuté. Les résultats et critères de reproduction figurent dans docs/oep-full-benchmark.md. La généralisation à d’autres salles et le benchmark des trois classes du laboratoire restent à évaluer.
+
+## Développement avancé — authentification locale
+
+Le serveur maintient son écoute sur 127.0.0.1. Fichiers principaux : auth.js, auth-admin.js, server.js, public/auth-ui.js et tests/auth*. Le premier compte se provisionne hors ligne. Les clients de tests métier et ML passent par la même connexion que le navigateur. Le dépôt contient un guide de connexion avec matrice de permissions dans docs/security.md.
+
+Prochaine action : partir des nouveaux tests de sessions, définir les critères de révocation administrative et de récupération de compte avec MFA, puis ajouter leurs tests avant leur intégration. Toutes les vérifications doivent conserver la base utilisateur intacte. La publication distante de ce lot nécessite une autorisation distincte.
+
+Tests exécutés : node --test tests/auth.test.js ; Python unittest discover -s tests ; ml/test_api.py ; ml/test_pipeline.py. Résultats : 2 Node, 26 métier, 8 contrôles d'intégration et 2 pipeline réussis. Tests sur SQLite isolée et données synthétiques. Lot local : « feat(auth): protect local API with sessions and scoped roles ». Le fichier non suivi import sqlite3 reste intact.

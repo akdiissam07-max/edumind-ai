@@ -14,22 +14,28 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from test_pipeline import fixture,encode
 
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'tests'))
+from auth_fixture import login, provision
 BASE='http://127.0.0.1:3110'
 
 def request(route,body=None):
     data=json.dumps(body).encode() if body is not None else None
-    req=urllib.request.Request(BASE+route,data=data,headers={'Content-Type':'application/json'})
+    req=urllib.request.Request(BASE+route,data=data,headers={'Content-Type':'application/json','Origin':BASE})
     try:
-        with urllib.request.urlopen(req,timeout=180) as response:return response.status,json.load(response)
+        with opener.open(req,timeout=180) as response:return response.status,json.load(response)
     except urllib.error.HTTPError as error:return error.code,json.load(error)
 
 with tempfile.TemporaryDirectory() as directory:
     env={**os.environ,'PORT':'3110','EXAMWATCH_DATA_DIR':directory,'EXAMWATCH_ML_DATA':str(Path(directory)/'ml'),'EXAMWATCH_PYTHON':sys.executable}
+    provision(ROOT,env)
     process=subprocess.Popen(['node','server.js'],cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
     try:
         for _ in range(50):
             if process.poll() is not None:raise RuntimeError(process.stderr.read().decode())
-            try:request('/api/state');break
+            try:
+                opener=login(BASE)
+                request('/api/state')
+                break
             except OSError:time.sleep(.1)
         else:raise RuntimeError('Serveur de test inaccessible')
         assert request('/api/ml/status')[1]['ready'] is False

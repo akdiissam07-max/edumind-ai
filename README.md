@@ -1,4 +1,4 @@
-# ExamWatch
+# EduMind AI
 
 **Prototype intelligent de surveillance des examens et de gestion des salles.**
 
@@ -29,7 +29,7 @@ flowchart LR
 
 ![Illustration conceptuelle de l’architecture](docs/images/architecture-illustrative.png)
 
-L'illustration est indicative : Express et les connexions directes entre Python et SQLite ou entre SQLite et le stockage de fichiers ne sont pas établis par les sources. Le schéma Mermaid ci-dessus fait référence. Les rôles sont fonctionnels, sans authentification actuellement.
+L'illustration est indicative : Express et les connexions directes entre Python et SQLite ou entre SQLite et le stockage de fichiers ne sont pas établis par les sources. Le schéma Mermaid ci-dessus fait référence. L’accès API local exige un compte et une session.
 
 ## Technologies
 
@@ -53,10 +53,11 @@ $env:EXAMWATCH_PYTHON = (Resolve-Path .venv\Scripts\python.exe).Path
 npm start
 ```
 
-Ouvrir http://localhost:3100. Si le port est occupé : `./start.ps1 -Port 3102`. Ne pas désactiver les protections Windows en cas de blocage d'une dépendance.
+Créer d’abord un compte en suivant le [guide de connexion locale](docs/security.md). Ouvrir http://localhost:3100. Si le port est occupé : `./start.ps1 -Port 3102`. Ne pas désactiver les protections Windows en cas de blocage d'une dépendance.
 
 ## Documentation
 
+- [Connexion locale et matrice des permissions](docs/security.md)
 - [Diagrammes UML](docs/uml.md)
 - [Architecture et fonctionnement](docs/architecture.md)
 - [Évaluation scientifique](docs/evaluation.md)
@@ -66,6 +67,6 @@ Ouvrir http://localhost:3100. Si le port est occupé : `./start.ps1 -Port 3102`.
 
 ## Statut
 
-Prototype local. Aucun modèle entraîné sur des examens n'est livré ou activé selon le README source. Pas de flux caméra direct, de reconnaissance faciale, de localisation automatique des étudiants ni d'authentification. Les résultats sont préliminaires. Licence du projet et droits de redistribution des données à confirmer avant publication.
+Prototype local. Aucun modèle entraîné sur des examens n'est livré ou activé selon le README source. Pas de flux caméra direct, de reconnaissance faciale, de localisation automatique des étudiants ni de mise à disposition publique. Les résultats sont préliminaires. Licence du projet et droits de redistribution des données à confirmer avant publication.
 
 Documentation établie à partir du README, du journal Git et du rapport de benchmark communiqués le 10 décembre 2026 (commit de référence `2d34a43`, avec travaux locaux non commités). Aucun audit indépendant du code ni exécution des tests n'a été réalisé pour ce pack.

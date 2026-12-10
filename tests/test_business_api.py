@@ -10,6 +10,7 @@ import unittest
 import urllib.request
 import urllib.error
 from pathlib import Path
+from auth_fixture import login, provision, TEST_PASSWORD
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -35,6 +36,7 @@ class BusinessApiTests(unittest.TestCase):
             ),
         }
 
+        provision(ROOT, env)
         self.process = subprocess.Popen(
             ["node", "server.js"],
             cwd=ROOT,
@@ -50,6 +52,7 @@ class BusinessApiTests(unittest.TestCase):
                 self.fail("Le serveur de test a quitte")
 
             try:
+                self.opener = login(self.base)
                 status, state = self.request("/api/state")
                 if status == 200:
                     return
@@ -81,12 +84,13 @@ class BusinessApiTests(unittest.TestCase):
             data=data,
             headers={
                 "Content-Type": "application/json",
+                "Origin": self.base,
                 **(headers or {}),
             },
         )
 
         try:
-            with urllib.request.urlopen(req, timeout=10) as res:
+            with self.opener.open(req, timeout=10) as res:
                 return res.status, json.load(res)
         except urllib.error.HTTPError as error:
             return error.code, json.load(error)
@@ -306,6 +310,32 @@ class BusinessApiTests(unittest.TestCase):
             time.sleep(0.1)
 
         self.fail("Redemarrage du serveur impossible")
+
+    def test_unauthenticated_api_state(self):
+        with self.assertRaises(urllib.error.HTTPError) as denied:
+            urllib.request.urlopen(self.base + "/api/state", timeout=5)
+        self.assertEqual(denied.exception.code, 401)
+
+    def test_proctor_resource_scope(self):
+        first = self.create_session()
+        second = self.create_session(room_id=2)
+        status, created = self.request("/api/auth/accounts", {
+            "username": "fixture-proctor", "role": "proctor", "password": TEST_PASSWORD,
+        })
+        self.assertEqual(status, 201, created)
+        self.assertEqual(self.request("/api/auth/assign", {
+            "session_id": first, "account_id": created["id"],
+        })[0], 200)
+        self.assertEqual(self.request("/api/simulate", {"session_id": second})[0], 200)
+        foreign_event = self.state()["events"][-1]["id"]
+        self.opener = login(self.base, "fixture-proctor")
+        self.assertEqual([s["id"] for s in self.state()["sessions"]], [first])
+        self.assertEqual(self.state()["events"], [])
+        self.assertEqual(self.request("/api/simulate", {"session_id": first})[0], 200)
+        self.assertEqual(self.request("/api/simulate", {"session_id": second})[0], 403)
+        self.assertEqual(self.request("/api/review", {"id": foreign_event, "status": "Écartée"})[0], 403)
+        self.assertEqual(self.request("/api/auth/logout", {})[0], 200)
+        self.assertEqual(self.request("/api/state")[0], 401)
 
     def seed_database(self):
         return closing(sqlite3.connect(Path(self.directory.name) / "examwatch.sqlite"))
