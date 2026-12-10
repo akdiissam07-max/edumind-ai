@@ -13,3 +13,5 @@ Les modifications locales du benchmark dans ml/benchmark_oep.py, docs/oep-full-b
 5. Interface et livraison : valider connexion, salles, examens, vidéo et revue dans le navigateur. Obtenir la réussite de l'intégration continue et documenter installation, sauvegarde, restauration et scénario de démonstration.
 
 Prochaine action : inventorier les vidéos complètes déjà présentes, vérifier le rapport de sous-ensemble et reprendre le benchmark sans modifier les partitions au vu des résultats de test.
+
+Le correctif SQLite est validé et commité (fedf32d). Audit et règles : f791fa3. Le benchmark du sous-ensemble a été reproduit et enrichi (90315eb). Prochaine action après autorisation : récupérer les AVI complets des sujets 10 et 13, vérifier leur intégrité et lancer le protocole à neuf sujets. Les commits sont locaux en attente d'autorisation de publication.

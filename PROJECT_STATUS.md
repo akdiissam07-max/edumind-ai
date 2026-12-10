@@ -24,3 +24,7 @@ Voir [la reprise](docs/HANDOFF.md) pour les vérifications et les modifications 
 - 2 tests du pipeline ML réussis.
 - 8 contrôles d'intégration ML réussis, dont le rollback des écritures d'analyse et d'alertes.
 - Commit SQLite local : fedf32d.
+
+## Reproduction OEP
+
+Sept AVI complets sont présents localement. L'essai reproduit les partitions historiques du sous-ensemble et évalue 950 images sur 31 min 38 s de vidéos de test. Le commit local 90315eb ajoute le rapport JSON, le graphique et les mesures d'événements, d'exposition négative et de latence. Les sujets 10 et 13 manquent au protocole à neuf participants. Le réglage d'hyperparamètres sur la validation et la vérification des conditions d'usage demeurent à réaliser.
