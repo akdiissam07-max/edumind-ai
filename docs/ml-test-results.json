@@ -1,0 +1,290 @@
+{
+  "scope": "TEST TECHNIQUE SUR FORMES GEOMETRIQUES SYNTHETIQUES. AUCUNE MESURE DE DETECTION DE TRICHE.",
+  "videos": 3,
+  "decoded_frames": 30,
+  "predictions": 120,
+  "video_tests": [
+    {
+      "fixture": 0,
+      "model": "knn",
+      "frames": 10,
+      "correct_geometry_class": 10
+    },
+    {
+      "fixture": 0,
+      "model": "svm",
+      "frames": 10,
+      "correct_geometry_class": 10
+    },
+    {
+      "fixture": 0,
+      "model": "arbre",
+      "frames": 10,
+      "correct_geometry_class": 10
+    },
+    {
+      "fixture": 0,
+      "model": "cnn",
+      "frames": 10,
+      "correct_geometry_class": 10
+    },
+    {
+      "fixture": 1,
+      "model": "knn",
+      "frames": 10,
+      "correct_geometry_class": 10
+    },
+    {
+      "fixture": 1,
+      "model": "svm",
+      "frames": 10,
+      "correct_geometry_class": 10
+    },
+    {
+      "fixture": 1,
+      "model": "arbre",
+      "frames": 10,
+      "correct_geometry_class": 10
+    },
+    {
+      "fixture": 1,
+      "model": "cnn",
+      "frames": 10,
+      "correct_geometry_class": 10
+    },
+    {
+      "fixture": 2,
+      "model": "knn",
+      "frames": 10,
+      "correct_geometry_class": 10
+    },
+    {
+      "fixture": 2,
+      "model": "svm",
+      "frames": 10,
+      "correct_geometry_class": 10
+    },
+    {
+      "fixture": 2,
+      "model": "arbre",
+      "frames": 10,
+      "correct_geometry_class": 10
+    },
+    {
+      "fixture": 2,
+      "model": "cnn",
+      "frames": 10,
+      "correct_geometry_class": 10
+    }
+  ],
+  "model_metrics_on_synthetic_images": {
+    "knn": {
+      "classification": {
+        "normal": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "telephone_visible": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "regard_lateral": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 9.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 9.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          0,
+          3
+        ]
+      ]
+    },
+    "svm": {
+      "classification": {
+        "normal": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "telephone_visible": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "regard_lateral": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 9.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 9.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          0,
+          3
+        ]
+      ]
+    },
+    "arbre": {
+      "classification": {
+        "normal": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "telephone_visible": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "regard_lateral": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 9.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 9.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          0,
+          3
+        ]
+      ]
+    },
+    "cnn": {
+      "classification": {
+        "normal": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "telephone_visible": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "regard_lateral": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 3.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 9.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 9.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          3,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          0,
+          3
+        ]
+      ]
+    }
+  }
+}

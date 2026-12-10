@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "scope": "HTTP integration on synthetic images only",
+  "annotated_images": 27,
+  "trained_models": 4,
+  "inference_requests": 4,
+  "checks": [
+    "empty-model refusal",
+    "minimum data refusal",
+    "annotation",
+    "training",
+    "inference",
+    "persistent experimental event",
+    "private artifacts inaccessible"
+  ]
+}
