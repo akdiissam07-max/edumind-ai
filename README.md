@@ -4,9 +4,12 @@
 
 ExamWatch assiste le surveillant en signalant des événements expérimentaux à vérifier. Une prédiction ne constitue jamais une preuve de fraude.
 
+Version 0.2.0 pour la démonstration académique. [Manuel Windows](docs/manuel-utilisateur.md) · [Scénario de soutenance](docs/soutenance.md) · [Résultats vidéo annotés](docs/cv-objectron.md)
+
 ## Fonctionnalités
 
-- Gestion des salles, capacités, examens, créneaux et affectations.
+- Gestion des salles, catalogue des matières, examens, inscriptions, places et listes de présence.
+- Capture vidéo locale autorisée, détection expérimentale et revue humaine par examen.
 - Lecture de vidéos locales et sélection manuelle d'une région contenant un étudiant.
 - Annotation d'images, entraînement et comparaison de quatre modèles ML.
 - Enregistrement des alertes expérimentales et examen humain.

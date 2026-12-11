@@ -1,5 +1,7 @@
 # État du projet EduMind AI
 
+Jalon 0.2.0 préparé le 11 décembre 2026. Voir [la matrice de finalisation](docs/finalisation-matrice.md), [la recette vidéo externe](docs/cv-objectron.md) et [le manuel](docs/manuel-utilisateur.md). La CI publiée sur 16c878e est verte sur Ubuntu et Windows.
+
 La chaîne vidéo locale utilise NanoDet dans une file bornée et conserve les observations sans images. Chrome couvre la webcam synthétique, l’arrêt et une revue SQLite. Les requêtes HTTP réelles ont réussi sur CPU, CUDA et CPU de secours après masquage de CUDA.
 
 Le 11 décembre, le catalogue matières a passé 43 tests API et le parcours Chrome de réservation et d’archivage. La migration préserve les anciens libellés et le journal enregistre les actions du catalogue.

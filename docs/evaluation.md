@@ -1,3 +1,5 @@
+Voir aussi [l’évaluation de NanoDet sur deux extraits vidéo annotés](cv-objectron.md).
+
 # Évaluation scientifique préliminaire
 
 Source : rapport local `docs/oep-full-subset-results.json` communiqué le 10 décembre 2026, non commité. Corpus [MSU OEP](https://cvlab.cse.msu.edu/project-OEP.html), [version Kaggle](https://www.kaggle.com/datasets/raajanwankhade/oep-dataset). Liens repris du rapport, non vérifiés ici.

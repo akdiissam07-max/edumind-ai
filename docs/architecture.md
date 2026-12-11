@@ -13,6 +13,10 @@ Le navigateur décode la vidéo locale, puis transmet des images de la région s
 | ml/benchmark_oep.py | Benchmark OEP |
 | ml/test_pipeline.py, test_api.py | Tests techniques |
 
+## Catalogue et analyse vidéo
+
+Le serveur conserve le lien vers le catalogue et le libellé de la matière au moment de la réservation. Le navigateur échantillonne la source ou la webcam et envoie des lots PNG à la file locale. Un processus Python charge NanoDet. L’accès par examen est vérifié de nouveau avant la persistance des observations. Les décisions de revue et leurs commentaires restent en SQLite. Le laboratoire KNN, SVM, CART et CNN dispose de son propre moteur.
+
 ## Pipeline
 
 Vidéo autorisée → région manuelle → extraction d'images → prétraitement → classification → alerte expérimentale → revue humaine.

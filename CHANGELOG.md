@@ -1,6 +1,13 @@
 # Historique des changements EduMind AI
 
-## 11 décembre 2026
+## 0.2.0 · 11 décembre 2026
+
+- Catalogue des matières, association aux examens, conservation des libellés historiques et audit.
+- Webcam et fichiers vidéo, file annulable, repli CPU, boîtes et revue par examen.
+- Mesures CPU/CUDA sur deux vidéos Objectron annotées.
+- Distribution Windows avec manuel, lanceur et soutenance sur données fictives.
+
+## Versions antérieures · 11 décembre 2026
 
 - Import CSV et intégration continue publiés dans e577c62.
 - Correction du code de sortie ACL Windows publiée dans 4a38449. GitHub Actions a réussi sur Ubuntu 24.04 et Windows Server 2022.

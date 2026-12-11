@@ -1,16 +1,15 @@
-# Matrice de finalisation
+# Matrice de finalisation · 11 décembre 2026
 
-État au 11 décembre 2026. Chaque ligne indique les critères vérifiés et le travail restant d’après les preuves disponibles.
+Chaque critère vaut un point dans son périmètre. Les pourcentages mesurent l’état de cette liste de vérification, avec des dénominateurs différents. Ils n’expriment aucune probabilité de détection.
 
-| Phase | Critères vérifiés et preuves | À vérifier ou compléter |
-|---|---|---|
-| Publication et CI | e577c62 et 4a38449 publiés. [Exécution 48841950827](https://github.com/akdiissam07-max/edumind-ai/actions/runs/48841950827) réussie sur Ubuntu et Windows. | Relancer GitHub Actions sur les lots locaux après leur publication. |
-| Métier | Matricule unique lorsqu’il est renseigné, groupe/promotion, archive et restauration, filtres, pagination. Calendrier jour/semaine/mois, modification, états, place manuelle, conflits, capacité, export. Tests HTTP et Chrome. | Catalogue indépendant des matières et administration autonome des groupes et promotions. |
-| Tableau de bord | État SQLite filtré par rôle, occupation, prochains examens, file à examiner et état ML. Chrome couvre le thème persistant et 390 px. | Recette d’accessibilité approfondie. |
-| GPU | RTX 4070, pilote, VRAM, Python, OpenCV et ONNX vérifiés. Profil CUDA de nœuds et mesures CPU/GPU. [Audit GPU](gpu-environment.md) | Essai PyTorch et tests CUDA sur Linux. |
-| Computer Vision | NanoDet vérifié par empreinte, régions normalisées, objets, suivi anonyme et agrégation. Essais synthétiques et mesures. [Pilote](cv-pilot.md) | Posture si un protocole et un corpus la justifient, mesure de qualité par objet. |
-| Intégration ML | Pipelines académiques conservés, CLI distinct, registre épinglé, moteur facultatif et limites de fichiers/images. | File partagée avec le serveur, annulation applicative et intégration complète au laboratoire. |
-| Science | Analyse par vidéo des erreurs OEP, candidats externes documentés. [Options CV](cv-options.md) | Corpus externe autorisé et partitions par participant pour les classes du laboratoire et la détection des objets. |
-| Vidéo | Lecture locale, score, boîtes et repères temporels vérifiés dans Chrome. | Webcam locale soumise à autorisation, plusieurs flux, commentaires et revue persistante des observations CV. |
-| Industrialisation | Suites Python, Node, navigateur, ML, ACL et CI sans poids. Couverture locale instrumentée et audit ciblé. | Première CI hébergée intégrant les nouveaux lots, audit de déploiement. |
-| Distribution | Installateur PowerShell, dossier de données externe et procédure d’arrêt et rollback. Recette locale de l’installation métier. [Installation](windows-installation.md) | Validation d’une installation complète ML sur machine cible et éventuelle distribution signée. |
+| Périmètre | Critères vérifiés | Critères ouverts | Score |
+|---|---|---|---:|
+| Fonctionnel | Salles et calendrier. Registre, inscriptions, places et CSV. Catalogue, historique et audit. Connexion, MFA et rôles. Capture/analyse, file et repli. Persistance et revue par examen. | — | 6/6 · 100 % |
+| Académique | Rapport OEP et quatre modèles. Schémas et scénario fictif. Essai externe reproductible sur deux classes. | Enrichir le corpus vidéo avec les trois autres classes et plusieurs scènes par classe. | 3/4 · 75 % |
+| Pilote | Installation locale guidée. Recette SQLite, backup, restauration et ACL. Chaîne CPU/CUDA/repli et séparation des permissions. | Recette sur webcam physique en conditions représentatives. Corpus d’examen autorisé et seuils de qualité par classe. | 3/5 · 60 % |
+| Production | Socle local MFA, audit et cloisonnement des examens. | Approbation institutionnelle pour les données. Validation prolongée et exploitation. Gestion du cycle de conservation des observations CV. Audit indépendant et distribution signée. | 1/5 · 20 % |
+
+- [CI des cinq commits déjà publiés](https://github.com/akdiissam07-max/edumind-ai/actions/runs/48848364624) verte sur Windows Server 2022 et Ubuntu 24.04.
+- Recette locale du code 0.2.0. 61 tests Python, 18 tests Node, 11 contrôles HTTP du laboratoire et deux tests du pipeline. Playwright couvre les parcours métier, MFA, audit, catalogue, arrêt de la webcam synthétique et revue. Trois contrôles ACL et validation statique du workflow.
+- Tests Node ciblés instrumentés. 83,15 % des lignes et 77,92 % des branches pour les modules chargés. Couverture Python vision instrumentée. 53 % en combinant instructions et branches sur les trois modules chargés. Ces taux excluent le serveur Node lancé en sous-processus, le frontend et les workers Python lancés en sous-processus. Les parcours HTTP, navigateur et GPU complètent cette instrumentation.
+- [Rapport Objectron](cv-objectron.md) · [Rapport OEP](oep-full-benchmark.md) · [Manuel Windows](manuel-utilisateur.md) · [Soutenance](soutenance.md)

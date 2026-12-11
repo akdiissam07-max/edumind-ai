@@ -1,5 +1,7 @@
 # Reprise du développement
 
+Dernière CI publiée validée sur `16c878e`, exécution 48848364624. Les lots suivants restent locaux en attente d’autorisation distincte. Les clips Objectron sont locaux et ignorés. Le banc vérifie leur SHA-256 et les conditions de reproductibilité figurent dans cv-objectron.md.
+
 La nouvelle page Analyse vidéo locale fonctionne avec `EXAMWATCH_CV_PYTHON`, `EXAMWATCH_CV_MODEL`, `EXAMWATCH_CV_RUNTIME` et `EXAMWATCH_CV_DEVICE`. Tests ordinaires sans poids. Recette HTTP optionnelle avec les poids épinglés et la sonde CUDA locale.
 
 Le catalogue SQLite expose les matières actives aux formulaires et conserve le libellé historique de chaque examen. Le test HTTP couvre migration, association et archivage côté serveur. Le test Chrome couvre la gestion et la réservation.

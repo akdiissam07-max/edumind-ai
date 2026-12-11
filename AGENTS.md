@@ -15,4 +15,5 @@
 - Solliciter les agents spécialisés autorisés pour les revues ML, vision, sécurité ou QA. Appliquer le TDD aux changements de comportement. Nommer seulement les outils effectivement utilisés.
 - Suivre les critères explicites dans PROJECT_STATUS.md et tenir un état de reprise vérifié dans docs/HANDOFF.md.
 
+- Consigner la distinction entre CI publiée, recette locale et évaluation scientifique. Pour chaque livraison, tester l’archive dans un dossier neuf et relever son SHA-256.
 - Garder les tests ordinaires indépendants des poids et d’un GPU. Pour la vision, identifier l’artefact exact, la licence, le SHA-256, le fournisseur et les conditions de mesure. Stocker les poids autorisés dans un dossier local ignoré par Git.

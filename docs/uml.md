@@ -1,6 +1,17 @@
 # Diagrammes UML
 
-Modélisation conceptuelle, non rétro-ingénierie du code. Les rôles ne correspondent pas encore à des permissions implémentées.
+Relations de persistance du catalogue et de la revue vidéo.
+
+```mermaid
+classDiagram
+  Matiere "0..1" <-- "0..*" Examen : catalogue
+  Salle "1" <-- "0..*" Examen : réservation
+  Examen "1" <-- "0..*" ObservationVideo : périmètre
+  ObservationVideo "1" <-- "0..*" RevueVideo : historique
+  Compte "1" <-- "0..*" RevueVideo : auteur
+```
+
+Les diagrammes suivants présentent les flux métier.
 
 ## Cas d'utilisation
 

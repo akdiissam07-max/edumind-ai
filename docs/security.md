@@ -1,5 +1,7 @@
 # Authentification locale et autorisations
 
+La file vidéo limite les lots locaux en taille et en durée. Un lot n’est visible que pour son propriétaire habilité. Avant toute écriture d’observations, le serveur revérifie la session et le périmètre de l’examen. Seuls les scores, boîtes, horodatages et revues sont enregistrés. Les notes de revue restent dans l’historique de l’observation. Le journal métier enregistre l’auteur, l’action et les identifiants sans copier la note.
+
 Le serveur écoute sur l'adresse de boucle locale. Les routes API exigent une session par défaut. Le fichier HTML et ses ressources publiques permettent d'afficher l'écran de connexion. La base contient des mots de passe dérivés avec scrypt, des sels indépendants, des empreintes de jetons, les expirations et les affectations. Les sessions expirent après huit heures et la déconnexion révoque le jeton en base. Le cookie est HttpOnly et SameSite=Strict. Les écritures HTTP exigent une origine locale identique et un corps JSON. La limite de tentatives de connexion est de 30 par minute et par processus local.
 
 ## Premier compte

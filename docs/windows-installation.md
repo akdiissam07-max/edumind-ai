@@ -2,6 +2,8 @@
 
 La distribution est une archive du code ExamWatch avec un installateur PowerShell. Elle requiert Node.js 24 ou plus récent et Python 3.12 pour le laboratoire ML. Elle conserve le serveur sur 127.0.0.1.
 
+Le [manuel utilisateur](manuel-utilisateur.md) couvre la configuration initiale, le MFA et le lanceur `demarrer-examwatch.cmd`. Le [scénario de soutenance](soutenance.md) utilise une base fictive indépendante.
+
 ## Installer et démarrer
 
 Extraire l’archive dans un nouveau dossier d’application. Dans PowerShell, depuis ce dossier, exécuter la commande suivante. L’installation des paquets se fait dans le dossier de la version et la configuration locale est écrite dans install-config.json.
