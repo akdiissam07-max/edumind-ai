@@ -35,6 +35,7 @@ async function authenticate() {
       };
       document.querySelector('#sidebar nav').append(logout, revoke);
       const account = await response.json();
+      document.getElementById('workspace').dataset.role = account.role;
       const sources = [];
       if (account.role === 'superadmin') sources.push('/accounts-ui.js');
       if (['superadmin', 'admin', 'auditor'].includes(account.role)) sources.push('/audit-ui.js');

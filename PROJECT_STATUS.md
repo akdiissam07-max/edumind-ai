@@ -120,3 +120,9 @@ La recette Chrome utilise une base temporaire. Elle couvre la création, le refu
 L’administration des comptes (e3ab590) est publiée sur main. La rubrique **Journal d’audit** permet aux super administrateurs, administrateurs et auditeurs de consulter le journal métier actif, en lecture seule. Elle affiche le rôle historique, les références de ressources et les détails disponibles, avec pagination et actualisation.
 
 La recette Chrome couvre le journal vide, la lecture après création, la décision de revue, la pagination pendant de nouvelles opérations, l’écran de 390 px, l’accès de l’auditeur et le refus du surveillant. Le test utilise une base temporaire. Les 12 tests Node et les 38 tests Python passent également.
+
+## Export de présence adapté du ZIP
+
+L’export de présence de l’archive edumind-ai.zip a été adapté au schéma et à l’interface d’ExamWatch. Le bouton de téléchargement dans **Étudiants & places** produit un CSV par examen, trié par place. L’export utilise les noms et prénoms présents dans SQLite. La colonne Présence est laissée vide pour le pointage.
+
+Le test HTTP vérifie le format, le tri, les caractères spéciaux, le cas sans affectation et les droits par rôle et par examen. Le scénario Chrome vérifie le téléchargement depuis la page métier sur une instance temporaire.

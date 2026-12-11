@@ -34,6 +34,7 @@ const routes = new Map([
   ['POST /api/rooms/delete', admins],
   ['POST /api/sessions', managers],
   ['POST /api/allocate', managers],
+  ['GET /api/attendance.csv', [...managers, role.proctor]],
   ['POST /api/simulate', reviewers],
   ['POST /api/review', reviewers],
 ]);

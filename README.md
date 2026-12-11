@@ -70,3 +70,9 @@ Créer d’abord un compte en suivant le [guide de connexion locale](docs/securi
 Prototype local. Aucun modèle entraîné sur des examens n'est livré ou activé selon le README source. Pas de flux caméra direct, de reconnaissance faciale, de localisation automatique des étudiants ni de mise à disposition publique. Les résultats sont préliminaires. Licence du projet et droits de redistribution des données à confirmer avant publication.
 
 Documentation établie à partir du README, du journal Git et du rapport de benchmark communiqués le 10 décembre 2026 (commit de référence `2d34a43`, avec travaux locaux non commités). Aucun audit indépendant du code ni exécution des tests n'a été réalisé pour ce pack.
+
+## Exporter une liste de présence
+
+Dans **Étudiants & places**, choisir une session puis utiliser **Télécharger la liste de présence**. Après l’affectation, l’export CSV contient les étudiants rangés par place, leur nom, leur prénom et une colonne Présence à renseigner. Le fichier est encodé en UTF-8 avec un séparateur point-virgule.
+
+Les comptes de gestion peuvent exporter les listes. Un surveillant peut exporter celles des examens qui lui sont affectés. Le fichier contient des noms et prénoms. Il est destiné aux personnes chargées de l’examen.

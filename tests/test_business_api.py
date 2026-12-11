@@ -1,3 +1,5 @@
+import csv
+import io
 import sqlite3
 from contextlib import closing
 import json
@@ -336,6 +338,56 @@ class BusinessApiTests(unittest.TestCase):
         self.assertEqual(self.request("/api/review", {"id": foreign_event, "status": "Écartée"})[0], 403)
         self.assertEqual(self.request("/api/auth/logout", {})[0], 200)
         self.assertEqual(self.request("/api/state")[0], 401)
+
+    def test_attendance_csv_only_contains_the_selected_exam(self):
+        first = self.create_session()
+        second = self.create_session(room_id=2)
+        route = f"/api/attendance.csv?session_id={first}"
+        with self.assertRaises(urllib.error.HTTPError) as denied:
+            urllib.request.urlopen(self.base + route, timeout=5)
+        self.assertEqual(denied.exception.code, 401)
+        self.assertEqual(self.request("/api/attendance.csv?session_id=1&session_id=2")[0], 400)
+        self.assertEqual(self.request("/api/attendance.csv?session_id=999999")[0], 404)
+        self.assertEqual(self.request("/api/allocate", {"session_id": first})[0], 200)
+        state = self.state()
+        ordered = sorted(state["assignments"], key=lambda row: row["seat"])
+        student_id = ordered[0]["student_id"]
+        with closing(sqlite3.connect(Path(self.directory.name) / "examwatch.sqlite")) as db, db:
+            db.execute("UPDATE students SET first_name=?, last_name=? WHERE id=?",
+                       ('Élodie; "Test"\nsuite', '-Exemple', student_id))
+
+        def download(path):
+            with self.opener.open(self.base + path, timeout=5) as response:
+                self.assertEqual(response.headers.get_content_type(), "text/csv")
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+                self.assertIn("attachment", response.headers["Content-Disposition"])
+                raw = response.read()
+            self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
+            return list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig")), delimiter=";"))
+
+        rows = download(route)
+        self.assertEqual([int(row["Place"]) for row in rows], [row["seat"] for row in ordered])
+        self.assertEqual(rows[0], {"Place": str(ordered[0]["seat"]), "Nom": "'-Exemple",
+                                  "Prénom": 'Élodie; "Test"\nsuite', "Présence": ""})
+        self.assertEqual(download(f"/api/attendance.csv?session_id={second}"), [])
+        admin = self.opener
+        for role in ("proctor", "auditor"):
+            name = "attendance-" + role
+            self.opener = admin
+            status, created = self.request("/api/auth/accounts", {
+                "username": name, "role": role, "password": TEST_PASSWORD,
+            })
+            self.assertEqual(status, 201, created)
+            if role == "proctor":
+                self.assertEqual(self.request("/api/auth/assign", {
+                    "session_id": first, "account_id": created["id"],
+                })[0], 200)
+            self.opener = login(self.base, name)
+            if role == "proctor":
+                self.assertEqual(download(route), rows)
+                self.assertEqual(self.request(f"/api/attendance.csv?session_id={second}")[0], 403)
+            else:
+                self.assertEqual(self.request(route)[0], 403)
 
     def test_admin_mfa_required_through_http(self):
         with self.assertRaises(urllib.error.HTTPError) as denied:

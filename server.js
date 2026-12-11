@@ -11,6 +11,7 @@ const {createBusinessAudit}=require('./business-audit');
 const {createLoginLimiter}=require('./login-limiter');
 const {PublicHttpError,classifyError,readJson}=require('./http-errors');
 const {createMlQuota,validateMlInput}=require('./ml-policy');
+const {attendanceCsv}=require('./attendance-csv');
 const certFile=process.env.EXAMWATCH_TLS_CERT;
 const keyFile=process.env.EXAMWATCH_TLS_KEY;
 if (Boolean(certFile)!==Boolean(keyFile) ||
@@ -177,6 +178,25 @@ async function handle(req,res){
  }
  if(route==='/api/audit'&&req.method==='GET')return send(res,200,audit.list(url.searchParams));
  if(route==='/api/state'&&req.method==='GET')return send(res,200,visibleState(account));
+ if(route==='/api/attendance.csv'&&req.method==='GET'){
+  const ids=url.searchParams.getAll('session_id');
+  const sessionId=Number(ids[0]);
+  valid(ids.length===1 && /^[1-9]\d*$/.test(ids[0]) && Number.isSafeInteger(sessionId),'Examen invalide');
+  if(!hasExamScope(account,route,{session_id:sessionId}))return send(res,403,forbidden);
+  if(!db.prepare('SELECT 1 FROM sessions WHERE id=?').get(sessionId)){
+   return send(res,404,{error:'Examen introuvable'});
+  }
+  const assignments=db.prepare(`
+   SELECT a.seat,s.first_name,s.last_name
+   FROM assignments a JOIN students s ON s.id=a.student_id
+   WHERE a.session_id=? ORDER BY a.seat
+  `).all(sessionId);
+  res.writeHead(200,{
+   'Content-Type':'text/csv; charset=utf-8',
+   'Content-Disposition':'attachment; filename="presence-examen-'+sessionId+'.csv"',
+  });
+  return res.end(attendanceCsv(assignments));
+ }
  if(req.method==='POST'&&url.pathname.startsWith('/api/')){
   if (!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')) return send(res,415,{error:'JSON requis'});
   const maxBody=route==='/api/ml/predict'?8000000:route==='/api/ml/sample'?2800000:32000;

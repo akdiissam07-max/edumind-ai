@@ -81,3 +81,9 @@ Recette Chrome sur base temporaire et comptes fictifs. Vérifier la navigation d
 e3ab590 est publié sur main. Le lot suivant ajoute public/audit-ui.js et tests/browser_audit.cjs, appelé par la recette Chrome MFA. L’interface utilise GET /api/audit et le curseur next_before. Les comptes super administrateur, administrateur et auditeur y ont accès. Les entrées affichées proviennent du journal métier actif. Consulter docs/security.md pour l’utilisation.
 
 Recette Chrome locale réussie sur données temporaires. Le lot reste en attente d’autorisation de publication.
+
+## Export de la liste de présence
+
+Le routeur d’affectation du projet FastAPI dans edumind-ai.zip sert de référence fonctionnelle. ExamWatch implémente l’adaptation par GET /api/attendance.csv?session_id=… et via le lien de l’écran des places. Les rôles de gestion ont accès à cette route. Pour un surveillant, le serveur vérifie l’affectation à l’examen avant de lire les noms. La réponse inclut Cache-Control: no-store.
+
+Les tests test_business_api.py et browser_audit.cjs couvrent l’export sur données fictives. L’archive reste une application distincte. La publication du lot nécessite une autorisation.

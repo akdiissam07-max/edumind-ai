@@ -53,5 +53,17 @@ module.exports = async function testAudit(page, base) {
   await reviewed.getByText('Examen n° ' + exam.id + ' · Écartée', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Salles & réservations' }).click();
   await page.getByRole('heading', { name: 'Inventaire des salles' }).waitFor();
+  assert.equal((await mutate('allocate', { session_id: exam.id })).status(), 200);
+  await page.reload();
+  await page.getByRole('heading', { name: 'Inventaire des salles' }).waitFor();
+  await page.getByRole('button', { name: 'Étudiants & places' }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Télécharger la liste de présence' }).click(),
+  ]);
+  assert.equal(download.suggestedFilename(), 'presence-examen-' + exam.id + '.csv');
+  assert.equal(await download.failure(), null);
+  console.log('PASS Chrome : téléchargement de la liste de présence CSV.');
+
   console.log('PASS Chrome : journal vide, attribution, décision de revue, pagination stable malgré une nouvelle opération et écran étroit.');
 };

@@ -36,3 +36,5 @@
 .account-check input { width: auto; margin: 0; }
 .account-error { color: #a52033; }
 .account-dialog-actions { justify-content: flex-end; }
+
+.attendance-export { display: inline-block; margin: .75rem; color: #23436e; }
