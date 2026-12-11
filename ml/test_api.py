@@ -92,7 +92,8 @@ with tempfile.TemporaryDirectory() as directory:
                 'Expected event insertion failure', result
             )
 
-            assert 'TEST_EVENT_FAILURE' in str(result), result
+            assert code == 500 and result['error'] == 'Erreur interne du serveur', result
+            assert result['request_id'] and 'TEST_EVENT_FAILURE' not in str(result), result
 
             with closing(sqlite3.connect(db_path)) as connection, connection:
                 analyses_after = connection.execute(
@@ -124,7 +125,27 @@ with tempfile.TemporaryDirectory() as directory:
         assert any(e['source']=='ml_experimental' for e in saved['events'])
         assert request('/api/ml/status')[1]['ready'] is True
         assert request('/data/ml/active.json')[0]==404
-        summary={'passed':True,'scope':'HTTP integration on synthetic images only','annotated_images':27,'trained_models':4,'inference_requests':4,'checks':['empty-model refusal','minimum data refusal','annotation','training','inference','persistent experimental event','private artifacts inaccessible','atomic ML transaction rollback','analysis audit attribution and rollback']}
+        assert request('/api/ml/predict', {'model':'knn','frames':[frame]*31,'session_id':1})[0]==400
+        # Prime the temporary quota to test the HTTP boundary without retraining.
+        if time.time() % 900 > 898:
+            time.sleep(900 - time.time() % 900 + .05)
+        with closing(sqlite3.connect(db_path)) as connection, connection:
+            connection.execute(
+                "UPDATE ml_request_quota SET bucket=?, attempts=3 WHERE account_id=1 AND operation='train'",
+                (int(time.time()) // 900,),
+            )
+        quota_request = urllib.request.Request(
+            BASE+'/api/ml/train', data=b'{}',
+            headers={'Content-Type':'application/json', 'Origin':BASE},
+        )
+        try:
+            with opener.open(quota_request, timeout=5):
+                raise AssertionError('Expected the training quota to block the request')
+        except urllib.error.HTTPError as blocked:
+            assert blocked.code==429
+            assert 1<=int(blocked.headers['Retry-After'])<=900
+            assert json.load(blocked)['request_id']
+        summary={'passed':True,'scope':'HTTP integration on synthetic images only','annotated_images':27,'trained_models':4,'inference_requests':4,'checks':['empty-model refusal','minimum data refusal','annotation','training','inference','persistent experimental event','private artifacts inaccessible','atomic ML transaction rollback','analysis audit attribution and rollback','oversized prediction batch rejected','training quota and Retry-After']}
         (ROOT/'docs'/'ml-api-test-results.json').write_text(json.dumps(summary,indent=2),'utf8')
         print(json.dumps(summary))
     finally:

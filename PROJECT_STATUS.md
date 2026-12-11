@@ -102,3 +102,9 @@ Validation finale du journal : 33 tests Python, 4 tests Node et 9 contrôles HTT
 Référence locale 0ae2fb2. Les 33 tests métier et 8 tests Node de départ ont réussi. Le lot ajoute gestion des rôles et de l'état des comptes, changement du mot de passe et révocation transactionnelle, ainsi que le budget de connexion persistant. Détails, couverture mesurée et limites : docs/security-validation.md. L'interface d'administration, le durcissement des erreurs et les contrôles de déploiement restent ouverts.
 
 Vérification du lot : 37 tests Python, 9 tests Node et le parcours Chrome réussis. Couverture V8 mesurée sur les modules des tests unitaires : 81,06 % des lignes et 67,63 % des branches.
+
+## Durcissement HTTP, ML, HTTPS et NTFS
+
+Les commits 0ae2fb2, 54cec63 et 85ada99 sont sur main distant. Le lot local ajoute le traitement des erreurs internes avec identifiant, des quotas SQLite et des plafonds de travail ML, HTTPS en boucle locale et un contrôle des ACL Windows. Les commandes de configuration et les limites figurent dans docs/security.md.
+
+Vérifications sur données temporaires ou synthétiques : 12 tests Node, 38 tests Python, 11 contrôles HTTP/ML, 2 tests du pipeline et 3 contrôles ACL Windows. Le test HTTPS fait confiance à un certificat généré pour le scénario. Les permissions des fichiers de déploiement restent à vérifier dans leur environnement cible.

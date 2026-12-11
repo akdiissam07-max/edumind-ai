@@ -13,6 +13,8 @@
     "persistent experimental event",
     "private artifacts inaccessible",
     "atomic ML transaction rollback",
-    "analysis audit attribution and rollback"
+    "analysis audit attribution and rollback",
+    "oversized prediction batch rejected",
+    "training quota and Retry-After"
   ]
 }

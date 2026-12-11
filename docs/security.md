@@ -44,7 +44,7 @@ Le changement de mot de passe révoque toutes les sessions du compte et conserve
 
 Les secrets TOTP sont chiffrés par AES-256-GCM. Le fichier local `auth-mfa.key` est exclu de Git et doit être protégé par les permissions du dossier utilisateur sous Windows. Sauvegarder la clé séparément de SQLite sous contrôle d'accès. Sa perte impose une réinscription des comptes privilégiés. Les codes TOTP sont acceptés à une période près pour tolérer un faible décalage d'horloge. Une période acceptée ne peut plus ouvrir une nouvelle session pour le même compte. Une révocation bloque les requêtes suivantes, sans annuler les traitements déjà entrés dans le serveur.
 
-Le journal couvre l'inscription MFA, le remplacement hors ligne, les connexions et les révocations, sans stocker de codes TOTP ou de mots de passe. L'audit métier exhaustif, la limitation persistante, la recette navigateur et la procédure HTTPS restent à vérifier avant un pilote.
+Le journal couvre l'inscription MFA, le remplacement hors ligne, les connexions et les révocations, sans stocker de codes TOTP ou de mots de passe. Les sections suivantes décrivent l’audit métier, la limitation persistante et le démarrage HTTPS local.
 
 Références : [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) et [recommandations OWASP sur la récupération de compte](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
 
@@ -117,3 +117,45 @@ node --test tests/audit-retention.test.js
 ```
 
 [Recette de sécurité, API de gestion des comptes et matrice des tests](security-validation.md).
+
+## Erreurs HTTP et limites ML
+
+Une erreur interne inattendue renvoie un message générique et un identifiant de requête. Cet identifiant permet de retrouver l'entrée du journal serveur. Un corps trop volumineux reçoit un 413. Les plafonds du corps JSON sont de 32 000 octets en général, 2 800 000 pour une annotation et 8 000 000 pour une prédiction.
+
+Les quotas SQLite s'appliquent par compte et par opération sur des fenêtres fixes. Ils persistent après redémarrage. La réponse 429 indique dans Retry-After le nombre de secondes avant la prochaine fenêtre.
+
+| Opération | Quota | Délai du processus Python |
+|---|---:|---:|
+| Consultation du laboratoire | 60 par minute | 30 s |
+| Annotation | 60 par minute | 30 s |
+| Prédiction | 30 par minute | 90 s |
+| Entraînement | 3 par 15 minutes | 5 min |
+
+Une prédiction prend jusqu'à 30 images horodatées. Chaque image est limitée à 2 000 000 octets décodés et 4 mégapixels. Le laboratoire prend jusqu'à 1 500 annotations. Une seule opération Python est admise à la fois par processus serveur. Le 503 indique que le moteur est occupé ou indisponible. Le 504 indique qu'il a dépassé son délai. Les modèles deviennent actifs après l'entraînement complet des quatre classifieurs.
+
+## Démarrage HTTPS local
+
+Fournir un certificat PEM dont le nom ou l'adresse figure dans l'extension SAN, approuvé par le client, et sa clé privée PEM. Avec les deux chemins absolus, EduMind AI sert HTTPS sur 127.0.0.1 et accepte TLS 1.2 ou supérieur. Si les deux variables sont absentes, le lancement utilise HTTP local. Une configuration partielle empêche le démarrage. En HTTPS, le cookie de session porte l'attribut Secure, en plus de HttpOnly et SameSite=Strict.
+
+```powershell
+$env:EXAMWATCH_TLS_CERT = 'C:\ExamWatch-Private\tls-cert.pem'
+$env:EXAMWATCH_TLS_KEY = 'C:\ExamWatch-Private\tls-key.pem'
+node server.js
+```
+
+Ouvrir l'adresse HTTPS qui correspond au certificat et au port de l'instance. La recette automatisée génère un certificat temporaire avec OpenSSL et le fait approuver par le seul client Python de test. Pour la rejouer, renseigner EXAMWATCH_OPENSSL si OpenSSL est hors PATH, puis exécuter `python -m unittest discover -s tests -p test_https.py -v`.
+
+## Permissions Windows
+
+Depuis PowerShell, exécuter le contrôle sur le volume NTFS qui héberge les données avant usage. Inclure les répertoires des données et des sauvegardes, SQLite et ses fichiers auxiliaires présents, les clés MFA, audit et TLS, les archives et les artefacts ML. Le compte autorisé par défaut est celui qui exécute la commande. Passer `-ServiceSid` si le serveur utilise un autre compte.
+
+```powershell
+.\check-windows-acl.ps1 -LiteralPath @(
+    'C:\ExamWatch-Private\Data',
+    'C:\ExamWatch-Private\Data\examwatch.sqlite',
+    'C:\ExamWatch-Private\Data\auth-mfa.key',
+    'C:\ExamWatch-Private\tls-key.pem'
+)
+```
+
+Le contrôle lit les ACL et les propriétaires. Il signale les chemins absents ou redirigés et les autorisations accordées à d'autres identités que le compte de service, SYSTEM et les administrateurs locaux. Il renvoie 1 si un chemin échoue. Vérifier chaque fichier sensible, les éventuelles règles explicites pouvant différer de celles du dossier. La recette `tests/test-windows-acl.ps1` utilise des fichiers temporaires.

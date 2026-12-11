@@ -266,7 +266,7 @@ class BusinessApiTests(unittest.TestCase):
             "/api/rooms",
             {"name": "A" * 33000, "capacity": 30},
         )
-        self.assertEqual(status, 400)
+        self.assertEqual(status, 413)
 
     def test_foreign_origin(self):
         status, _ = self.request(

@@ -2,6 +2,7 @@
 Train/validation/test groups cannot overlap. No biometric identification.
 """
 import base64
+import binascii
 import hashlib
 import io
 import json
@@ -13,7 +14,7 @@ import uuid
 
 import joblib
 import numpy as np
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 from sklearn.metrics import classification_report, confusion_matrix
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import make_pipeline
@@ -28,13 +29,20 @@ LABELS = ['normal', 'telephone_visible', 'regard_lateral']
 MODELS = ['knn', 'svm', 'arbre', 'cnn']
 
 
+MAX_ANNOTATIONS = 1500
+
+
+class PublicMlError(ValueError):
+    """An application message that is safe to return over HTTP."""
+
+
 def image_array(encoded):
     raw = base64.b64decode(encoded.split(',')[-1], validate=True)
     if len(raw) > 2_000_000:
-        raise ValueError('Image trop volumineuse')
+        raise PublicMlError('Image trop volumineuse')
     with Image.open(io.BytesIO(raw)) as im:
         if im.width * im.height > 4_000_000:
-            raise ValueError('Image limitée à 4 mégapixels')
+            raise PublicMlError('Image limitée à 4 mégapixels')
         return np.asarray(im.convert('L').resize((32, 32)), dtype='float32') / 255
 
 
@@ -61,23 +69,28 @@ def status():
 
 def add_sample(b):
     rows = manifest()
+    if len(rows) >= MAX_ANNOTATIONS:
+        raise PublicMlError('Le laboratoire est limité à 1 500 annotations.')
     label, split, group = b['label'], b['split'], str(b['group']).strip()
     if label not in LABELS or split not in ('train', 'validation', 'test') or not group or len(group) > 100:
-        raise ValueError('Annotation, partition ou groupe invalide')
+        raise PublicMlError('Annotation, partition ou groupe invalide')
     if any(r['group'] == group and r['split'] != split for r in rows):
-        raise ValueError('Ce groupe appartient déjà à une autre partition. Séparez les personnes/vidéos.')
+        raise PublicMlError('Ce groupe appartient déjà à une autre partition. Séparez les personnes/vidéos.')
     video_id = str(b.get('video_id', ''))[:64]
     if video_id and any(r.get('video_id') == video_id and r['split'] != split for r in rows):
-        raise ValueError('Cette même vidéo est déjà utilisée dans une autre partition.')
+        raise PublicMlError('Cette même vidéo est déjà utilisée dans une autre partition.')
     array = image_array(b['image'])
     digest = hashlib.sha256(array.tobytes()).hexdigest()
     if any(r['sha256'] == digest for r in rows):
-        raise ValueError('Cette image est déjà annotée (doublon)')
+        raise PublicMlError('Cette image est déjà annotée (doublon)')
     sid = uuid.uuid4().hex
     DATA.mkdir(parents=True, exist_ok=True)
     np.save(DATA / (sid + '.npy'), array, allow_pickle=False)
     rows.append({'id': sid, 'label': label, 'split': split, 'group': group, 'video_id': video_id, 'sha256': digest})
-    (DATA / 'samples.json').write_text(json.dumps(rows, indent=2), 'utf8')
+    # A worker timeout must leave the previous manifest readable.
+    pending = DATA / 'samples.tmp'
+    pending.write_text(json.dumps(rows, indent=2), 'utf8')
+    pending.replace(DATA / 'samples.json')
     return status()
 
 
@@ -91,15 +104,17 @@ def classical_models(sample_count):
 
 def train():
     rows = manifest()
+    if len(rows) > MAX_ANNOTATIONS:
+        raise PublicMlError('Le laboratoire est limité à 1 500 annotations.')
     sets = {}
     for split in ('train', 'validation', 'test'):
         part = [r for r in rows if r['split'] == split]
         if any(sum(r['label'] == label for r in part) < (5 if split == 'train' else 2) for label in LABELS):
-            raise ValueError('Par classe : au moins 5 images train, 2 validation et 2 test, avec groupes séparés.')
+            raise PublicMlError('Par classe : au moins 5 images train, 2 validation et 2 test, avec groupes séparés.')
         sets[split] = (np.stack([np.load(DATA / (r['id'] + '.npy'), allow_pickle=False) for r in part]), np.array([LABELS.index(r['label']) for r in part]))
     groups = {split: {r['group'] for r in rows if r['split'] == split} for split in sets}
     if any(groups[a] & groups[b] for a, b in [('train','test'),('train','validation'),('validation','test')]):
-        raise ValueError('Fuite de données entre partitions')
+        raise PublicMlError('Fuite de données entre partitions')
     run = uuid.uuid4().hex
     out = DATA / 'models' / run
     out.mkdir(parents=True)
@@ -132,15 +147,15 @@ def metrics(y, pred):
 def predict(b):
     active = status()['report']
     if not active:
-        raise ValueError('Aucun modèle entraîné. Annotez les vidéos puis lancez un entraînement.')
+        raise PublicMlError('Aucun modèle entraîné. Annotez les vidéos puis lancez un entraînement.')
     name = b['model']
     if name not in MODELS:
-        raise ValueError('Modèle inconnu')
+        raise PublicMlError('Modèle inconnu')
     frames = b['frames']
     if not 1 <= len(frames) <= 30:
-        raise ValueError('Un lot contient 1 à 30 images')
+        raise PublicMlError('Un lot contient 1 à 30 images')
     if any(not np.isfinite(float(f['time'])) or float(f['time']) < 0 for f in frames):
-        raise ValueError('Horodatage vidéo invalide')
+        raise PublicMlError('Horodatage vidéo invalide')
     images = np.stack([image_array(f['image']) for f in frames])
     out = DATA / 'models' / active['run']
     if name == 'cnn':
@@ -161,6 +176,12 @@ if __name__ == '__main__':
         body = json.loads(sys.stdin.read())
         result = {'status': lambda: status(), 'sample': lambda: add_sample(body), 'train': train, 'predict': lambda: predict(body)}[body['op']]()
         print(json.dumps({'ok': True, 'result': result}, ensure_ascii=True))
-    except Exception as exc:
-        print(json.dumps({'ok': False, 'error': str(exc)}, ensure_ascii=True))
+    except PublicMlError as exc:
+        print(json.dumps({'ok': False, 'kind': 'input', 'error': str(exc)}, ensure_ascii=True))
+        sys.exit(2)
+    except (UnidentifiedImageError, binascii.Error, Image.DecompressionBombError):
+        print(json.dumps({'ok': False, 'kind': 'input', 'error': 'Image invalide'}))
+        sys.exit(2)
+    except Exception:
+        print(json.dumps({'ok': False, 'kind': 'internal'}))
         sys.exit(1)

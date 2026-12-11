@@ -1,4 +1,6 @@
 const http=require('node:http');
+const https=require('node:https');
+const {randomUUID}=require('node:crypto');
 const fs=require('node:fs');
 const path=require('node:path');
 const {DatabaseSync}=require('node:sqlite');
@@ -7,6 +9,17 @@ const {createAuth, knownRoute, permits, cookie}=require('./auth');
 const {readKey}=require('./mfa');
 const {createBusinessAudit}=require('./business-audit');
 const {createLoginLimiter}=require('./login-limiter');
+const {PublicHttpError,classifyError,readJson}=require('./http-errors');
+const {createMlQuota,validateMlInput}=require('./ml-policy');
+const certFile=process.env.EXAMWATCH_TLS_CERT;
+const keyFile=process.env.EXAMWATCH_TLS_KEY;
+if (Boolean(certFile)!==Boolean(keyFile) ||
+    (certFile && (!path.isAbsolute(certFile)||!path.isAbsolute(keyFile)))) {
+ throw Error('HTTPS exige les chemins absolus EXAMWATCH_TLS_CERT et EXAMWATCH_TLS_KEY.');
+}
+const tls=certFile?{cert:fs.readFileSync(certFile),key:fs.readFileSync(keyFile),minVersion:'TLSv1.2'}:null;
+const protocol=tls?'https':'http';
+const serverOptions={requestTimeout:30000,headersTimeout:10000,maxHeaderSize:16384};
 const dataDir=process.env.EXAMWATCH_DATA_DIR||path.join(__dirname,'data');
 fs.mkdirSync(dataDir,{recursive:true});
 const db=new DatabaseSync(path.join(dataDir,'examwatch.sqlite'));
@@ -80,6 +93,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS auth_exam_assignments (
  PRIMARY KEY(session_id, account_id)
 )`);
 const loginLimiter = createLoginLimiter(db);
+const mlQuota = createMlQuota(db);
 const forbidden = {error:'Accès refusé'};
 const denied = {error:'Connexion requise'};
 
@@ -115,8 +129,18 @@ function hasExamScope(account, pathname, body) {
 }
 
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
-const valid=(condition,message)=>{if(!condition)throw Error(message);};
-http.createServer(async(req,res)=>{
+const valid=(condition,message)=>{if(!condition)throw new PublicHttpError(400,message);};
+const sessionCookie=(token,maxAge)=>cookie(token,maxAge,Boolean(tls));
+function reserveMl(res,account,op) {
+ const retry=mlQuota.take(account.id,op);
+ if(retry){
+  res.setHeader('Retry-After',String(retry));
+  throw new PublicHttpError(429,'Quota ML atteint. Réessayez plus tard.');
+ }
+}
+async function handle(req,res){
+ const requestId=randomUUID();
+ res.setHeader('X-Request-Id',requestId);
  try{
  const url=new URL(req.url,'http://localhost');
  const route=url.pathname;
@@ -124,6 +148,7 @@ http.createServer(async(req,res)=>{
  if (!/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(host)) return send(res,400,{error:'Hôte invalide'});
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Referrer-Policy','no-referrer');
+ res.setHeader('Permissions-Policy','camera=(self), microphone=(), geolocation=()');
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
  const apiRequest = route.startsWith('/api/');
  const login = req.method==='POST' && route==='/api/auth/login';
@@ -133,11 +158,14 @@ http.createServer(async(req,res)=>{
   if (!login && !account) return send(res,401,denied);
   if (!login && !knownRoute(req.method,route)) return send(res,404,{error:'Route inconnue'});
   if (!login && !permits(account.role,req.method,route)) return send(res,403,forbidden);
-  if (req.method==='POST' && req.headers.origin!==`http://${host}`) return send(res,400,{error:'Origine non autorisée'});
+  if (req.method==='POST' && req.headers.origin!==`${protocol}://${host}`) return send(res,400,{error:'Origine non autorisée'});
   if (req.method==='GET' && route==='/api/auth/me') return send(res,200,account);
  }
 
- if(url.pathname==='/api/ml/status'&&req.method==='GET')return send(res,200,await ml.run({op:'status'}));
+ if(route==='/api/ml/status'&&req.method==='GET'){
+  reserveMl(res,account,'status');
+  return send(res,200,await ml.run({op:'status'}));
+ }
  if(route==='/api/auth/accounts'&&req.method==='GET'){
   const cursor=url.searchParams.get('after') ?? '0';
   const after=Number(cursor);
@@ -151,8 +179,8 @@ http.createServer(async(req,res)=>{
  if(route==='/api/state'&&req.method==='GET')return send(res,200,visibleState(account));
  if(req.method==='POST'&&url.pathname.startsWith('/api/')){
   if (!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')) return send(res,415,{error:'JSON requis'});
-  let raw='';for await(const chunk of req){raw+=chunk;valid(raw.length<=(url.pathname.startsWith('/api/ml/')?8_000_000:32000),'Requête trop volumineuse');}const b=JSON.parse(raw);
-  if(!b || typeof b!=='object' || Array.isArray(b))return send(res,400,{error:'Objet JSON requis'});
+  const maxBody=route==='/api/ml/predict'?8000000:route==='/api/ml/sample'?2800000:32000;
+  const b=await readJson(req,maxBody);
   if(login){
    const admission=loginLimiter.take(b.username);
    if(!admission.allowed){
@@ -162,7 +190,7 @@ http.createServer(async(req,res)=>{
    if(admission.delayMs)await new Promise(resolve=>setTimeout(resolve,admission.delayMs));
    const session=await auth.login(b.username,b.password,b.otp);
    if(!session)return send(res,401,{error:'Identifiants invalides'});
-   res.setHeader('Set-Cookie',cookie(session.token));
+   res.setHeader('Set-Cookie',sessionCookie(session.token));
    return send(res,200,session.account);
   }
   account=auth.current(req);
@@ -171,24 +199,24 @@ http.createServer(async(req,res)=>{
   if(route==='/api/auth/accounts/update'){
    const result=auth.updateAccount(req,b.account_id,b);
    if(result.status!==200)return send(res,result.status,{error:result.error});
-   if(result.changed&&b.account_id===account.id)res.setHeader('Set-Cookie',cookie('',0));
+   if(result.changed&&b.account_id===account.id)res.setHeader('Set-Cookie',sessionCookie('',0));
    return send(res,200,{ok:true,changed:result.changed});
   }
   if(route==='/api/auth/password'){
    const result=await auth.changePassword(req,b.current_password,b.new_password);
    if(result.status!==200)return send(res,result.status,{error:result.error});
-   res.setHeader('Set-Cookie',cookie('',0));
+   res.setHeader('Set-Cookie',sessionCookie('',0));
    return send(res,200,{ok:true});
   }
   if(route==='/api/auth/logout'){
    auth.logout(req,account);
-   res.setHeader('Set-Cookie',cookie('',0));
+   res.setHeader('Set-Cookie',sessionCookie('',0));
    return send(res,200,{ok:true});
   }
   if(route==='/api/auth/revoke-sessions'){
    const id=b.account_id ?? account.id;
    if(!auth.revokeSessions(account,id,req))return send(res,403,forbidden);
-   if(id===account.id)res.setHeader('Set-Cookie',cookie('',0));
+   if(id===account.id)res.setHeader('Set-Cookie',sessionCookie('',0));
    return send(res,200,{ok:true});
   }
   if(route==='/api/auth/accounts'){
@@ -211,6 +239,8 @@ http.createServer(async(req,res)=>{
   if(url.pathname.startsWith('/api/ml/')){
    const op=url.pathname.split('/').pop();valid(['sample','train','predict'].includes(op),'Route ML inconnue');
    if(op==='predict')valid(db.prepare('SELECT id FROM sessions WHERE id=?').get(b.session_id),'Session inexistante');
+   validateMlInput(op,b);
+   reserveMl(res,account,op);
    const result=await ml.run({...b,op});
    if(op==='predict'){
     const current = auth.current(req);
@@ -286,5 +316,13 @@ http.createServer(async(req,res)=>{
  }
  const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js','/auth-ui.js':'auth-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
  res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff'});res.end(fs.readFileSync(path.join(__dirname,'public',name)));
- }catch(e){send(res,400,{error:e.message.includes('UNIQUE')?'Ce nom existe déjà':e.message});}
-}).listen(Number(process.env.PORT||3100),'127.0.0.1',()=>console.log('ExamWatch : http://localhost:'+(process.env.PORT||3100)));
+ }catch(error){
+  const result=classifyError(error);
+  if(result.status>=500)console.error(JSON.stringify({requestId,status:result.status,code:error?.code==='ERR_SQLITE_ERROR'?'sqlite':'internal'}));
+  if(res.headersSent){res.destroy();return;}
+  if(result.status===413)res.setHeader('Connection','close');
+  if(!res.destroyed)send(res,result.status,{error:result.message,request_id:requestId});
+ }
+}
+const server=tls?https.createServer({...serverOptions,...tls},handle):http.createServer(serverOptions,handle);
+server.listen(Number(process.env.PORT||3100),'127.0.0.1',()=>console.log('ExamWatch : '+protocol+'://localhost:'+(process.env.PORT||3100)));

@@ -1,4 +1,5 @@
 'use strict';
+const {PublicHttpError}=require('./http-errors');
 
 const { initializeRetention } = require('./audit-retention');
 
@@ -85,7 +86,7 @@ function parseInteger(params, key, fallback, maximum) {
   const number = Number(values[0]);
   if (values.length !== 1 || !/^[1-9]\d*$/.test(values[0]) ||
       !Number.isSafeInteger(number) || number > maximum) {
-    throw Error('Pagination invalide.');
+    throw new PublicHttpError(400,'Pagination invalide.');
   }
   return number;
 }

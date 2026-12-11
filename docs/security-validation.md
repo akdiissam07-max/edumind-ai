@@ -13,8 +13,10 @@ Référence de départ : 0ae2fb2. Le serveur continue d'écouter sur la boucle l
 | Budget de connexion | Tests Node du budget après réinitialisation du composant et de son plafond de délai. Test HTTP de réponse 429 et de continuité après redémarrage. |
 | Sauvegarde et journal | Recettes SQLite, clé correcte et erronée, contrôle d'intégrité, restauration du journal, refus de cookies anciens et rollback des changements de comptes si l'audit échoue. |
 | CSP et rendu | En-têtes de restriction inspectés. Le parcours Chrome couvre le formulaire de connexion. Les autres écrans restent à recetter. |
-| Mise en réseau | HTTPS, cookie Secure conditionnel et droits NTFS de déploiement restent à vérifier. |
-| Risques techniques | Les réponses d'erreur internes doivent être normalisées. La file et les limites ML, la vérification des dépendances et la détection de secrets en CI restent à traiter. |
+| HTTPS local | Certificat temporaire approuvé par le client de test, connexion MFA sous HTTPS, cookie Secure et rejet d'une origine HTTP. Le serveur refuse la configuration partielle. |
+| Permissions Windows | Le contrôle ACL réussit sur un fichier privé et rejette un fichier lisible par Everyone et un chemin absent. Les chemins de déploiement restent à vérifier lors de l'installation. |
+| Réponses d'erreur et limites ML | Masquage d'une erreur SQLite avec identifiant de requête, rejet d'un corps trop grand et d'un lot de 31 images. Test HTTP du 429 avec Retry-After. |
+| CI | Vérification des dépendances et détection de secrets à automatiser. |
 
 ## API de gestion des comptes
 

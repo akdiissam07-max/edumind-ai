@@ -10,3 +10,4 @@ work/
 auth-mfa.key
 audit-archive.key
 *.eduaudit
+*-key.pem

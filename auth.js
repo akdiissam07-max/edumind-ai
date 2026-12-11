@@ -1,3 +1,4 @@
+const {PublicHttpError}=require('./http-errors');
 const { randomBytes, createHash, scrypt, timingSafeEqual } = require('node:crypto');
 const { promisify } = require('node:util');
 const { base32, matchingStep, seal, unseal } = require('./mfa');
@@ -92,7 +93,7 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
     if (typeof username !== 'string' || !/^[a-z][a-z0-9_.-]{2,39}$/.test(username) ||
         typeof accountRole !== 'string' || !Object.hasOwn(role, accountRole) || typeof password !== 'string' ||
         Buffer.byteLength(password) < 14 || Buffer.byteLength(password) > 256) {
-      throw Error('Nom de compte, rôle ou longueur du mot de passe invalide.');
+      throw new PublicHttpError(400,'Nom de compte, rôle ou longueur du mot de passe invalide.');
     }
     const salt = randomBytes(16);
     const hash = await derive(password, salt, 32, options);
@@ -319,8 +320,8 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
   return { createAccount, login, current, logout, audit, enrollMfa, recoverPassword, revokeSessions, listAccounts, updateAccount, changePassword };
 }
 
-function cookie(value, maxAge = lifetime) {
-  return 'edumind_session=' + value + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' + maxAge;
+function cookie(value, maxAge = lifetime, secure = false) {
+  return 'edumind_session=' + value + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' + maxAge + (secure ? '; Secure' : '');
 }
 
 module.exports = { createAuth, knownRoute, permits, cookie };

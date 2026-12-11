@@ -63,3 +63,9 @@ Lot local sur 0ae2fb2 : auth.js, server.js, login-limiter.js et tests associés.
 Prochaine action : normaliser les erreurs internes sans masquer les régressions, ajouter les limites ML et vérifier HTTPS/ACL, puis réaliser l'interface d'administration. La publication distante reste soumise à autorisation.
 
 Régression finale du lot 54cec63 : les 9 contrôles HTTP/ML et les 2 tests du pipeline ML ont réussi sur des données synthétiques isolées. Le lot et celui de rétention 0ae2fb2 sont locaux en attente d'autorisation de publication.
+
+## Durcissement HTTP, ML, HTTPS et NTFS
+
+Les commits 0ae2fb2, 54cec63 et 85ada99 ont été publiés ensemble. HEAD distant vérifié à 85ada99ed087babcc1941a9e9f26994a77d6fed9. Le lot suivant ajoute http-errors.js, ml-policy.js, le démarrage HTTPS et le contrôle check-windows-acl.ps1. Le guide security.md décrit les limites, les variables TLS et le contrôle en lecture des ACL.
+
+Recette Windows : 12 tests Node, 38 tests Python dont HTTPS, 11 contrôles HTTP/ML dont le quota, 2 tests pipeline et 3 contrôles ACL. Les tests ont utilisé des bases et certificats temporaires et des images synthétiques. La publication de ce lot nécessite une autorisation. Vérifier les ACL des répertoires et des fichiers sensibles avec l'identité utilisée lors de l'installation cible.
