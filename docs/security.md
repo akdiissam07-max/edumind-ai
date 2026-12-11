@@ -68,7 +68,7 @@ Le scénario Chrome utilise Playwright Core et Chrome déjà installé. Définir
 
 ## Journal d’audit des opérations métier
 
-La route authentifiée `GET /api/audit` est réservée aux super administrateurs, administrateurs et auditeurs. Elle renvoie les entrées récentes par identifiant décroissant et un curseur `next_before`. Exemple : `/api/audit?limit=30`, puis `/api/audit?limit=30&before=<next_before>`. La limite maximale est de 100. La consultation se fait par API dans ce lot.
+La route authentifiée `GET /api/audit` est réservée aux super administrateurs, administrateurs et auditeurs. Elle renvoie les entrées récentes par identifiant décroissant et un curseur `next_before`. Exemple : `/api/audit?limit=30`, puis `/api/audit?limit=30&before=<next_before>`. La limite maximale est de 100. La rubrique Journal d’audit utilise cette route.
 
 | Actions journalisées | Ressource |
 |---|---|
@@ -169,3 +169,9 @@ Avec un compte super administrateur et son code MFA, ouvrir **Administration des
 **Modifier** permet de changer le rôle ou l'état. Tout changement effectif révoque les sessions du compte. **Révoquer les sessions** force une nouvelle connexion sans modifier ses droits. En cas d'action sur sa propre session, le super administrateur est ramené à la connexion. Le serveur préserve le dernier super administrateur actif inscrit au MFA.
 
 La recette Chrome `node tests/browser_mfa.cjs` utilise une base et des comptes fictifs. Fournir Chrome via `EXAMWATCH_CHROME` et, si nécessaire, le chemin absolu vers le module Playwright Core via `EXAMWATCH_PLAYWRIGHT`.
+
+## Consultation du journal d’audit
+
+Le menu **Journal d’audit** est accessible aux super administrateurs, administrateurs et auditeurs. Il affiche les opérations métier du journal actif, de la plus récente à la plus ancienne. Chaque ligne indique son numéro, l’heure locale du navigateur, l’action, le compte et son rôle au moment de l’opération, la ressource et les détails disponibles.
+
+**Entrées plus anciennes** et **Entrées plus récentes** parcourent les pages de 30 entrées. **Actualiser** revient aux dernières opérations. Les archives chiffrées et le journal d’authentification suivent leurs procédures distinctes. La commande de recette Chrome indiquée pour l’administration vérifie également cet écran.

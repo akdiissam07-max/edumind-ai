@@ -53,6 +53,8 @@ module.exports = async function testAccounts(page, browser, base, data) {
     await proctor.getByRole('button', { name: 'Se déconnecter' }).waitFor();
     assert.equal(await proctor.getByRole('button', { name: 'Administration des comptes' }).count(), 0);
     assert.equal((await other.request.get(base + '/api/auth/accounts')).status(), 403);
+    assert.equal(await proctor.getByRole('button', { name: 'Journal d’audit' }).count(), 0);
+    assert.equal((await other.request.get(base + '/api/audit')).status(), 403);
     await row.getByRole('button', { name: 'Révoquer les sessions' }).click();
     await editor.getByRole('button', { name: 'Révoquer les sessions' }).click();
     await page.getByText('Sessions révoquées.', { exact: true }).waitFor();
@@ -75,6 +77,9 @@ module.exports = async function testAccounts(page, browser, base, data) {
     await row.getByText('Actif', { exact: true }).waitFor();
     assert.equal(await signIn(), 200);
     assert.equal((await other.request.get(base + '/api/auth/me').then(result => result.json())).role, 'auditor');
+    await proctor.getByRole('button', { name: 'Journal d’audit' }).click();
+    await proctor.getByText('Création de salle', { exact: true }).first().waitFor();
+    assert.equal(await proctor.getByRole('button', { name: 'Administration des comptes' }).count(), 0);
   } finally {
     await other.close();
   }

@@ -7,20 +7,22 @@
 
 #sidebar { overflow-y: auto; }
 #sidebar small { position: static; display: block; }
-.account-toolbar, .account-pagination, .account-dialog-actions {
+.account-toolbar, .account-pagination, .account-dialog-actions, .audit-toolbar, .audit-pagination {
   display: flex;
   align-items: center;
   gap: .75rem;
   flex-wrap: wrap;
 }
-.account-toolbar { justify-content: space-between; }
-.account-toolbar h1 { margin: 0; }
-.account-table { overflow-x: auto; padding: .5rem 1rem; }
+.account-toolbar, .audit-toolbar { justify-content: space-between; }
+.account-toolbar h1, .audit-toolbar h1 { margin: 0; }
+.account-table, .audit-table { overflow-x: auto; padding: .5rem 1rem; }
 .account-table table { min-width: 42rem; }
+.audit-table table { min-width: 55rem; }
+.audit-table time { white-space: nowrap; }
 .account-table th[scope="row"] { color: inherit; }
 .account-row-actions button { margin: .15rem .35rem .15rem 0; }
-.account-secondary { background: #e8f0ff; color: #23436e; }
-.account-pagination { justify-content: flex-end; }
+.account-secondary, .audit-secondary { background: #e8f0ff; color: #23436e; }
+.account-pagination, .audit-pagination { justify-content: flex-end; }
 .account-admin dialog {
   width: min(30rem, calc(100% - 2rem));
   border: 1px solid #d7dfeb;

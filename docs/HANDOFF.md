@@ -75,3 +75,9 @@ Recette Windows : 12 tests Node, 38 tests Python dont HTTPS, 11 contrôles HTTP/
 01fcf69 est publié sur main et vérifié sur GitHub. Le lot local ajoute public/accounts-ui.js et tests/browser_accounts.cjs, appelé par la recette Chrome MFA. Charger le module d'administration uniquement pour le super administrateur. La validation des rôles et la révocation restent côté serveur. Le premier compte et l'enrôlement MFA continuent d'utiliser auth-admin.js.
 
 Recette Chrome sur base temporaire et comptes fictifs. Vérifier la navigation des rôles, l'ouverture des dialogues au clavier, les mutations et la pagination. Commande et configuration dans docs/security.md. La publication du nouveau lot nécessite une autorisation.
+
+## Consultation du journal d’audit
+
+e3ab590 est publié sur main. Le lot suivant ajoute public/audit-ui.js et tests/browser_audit.cjs, appelé par la recette Chrome MFA. L’interface utilise GET /api/audit et le curseur next_before. Les comptes super administrateur, administrateur et auditeur y ont accès. Les entrées affichées proviennent du journal métier actif. Consulter docs/security.md pour l’utilisation.
+
+Recette Chrome locale réussie sur données temporaires. Le lot reste en attente d’autorisation de publication.

@@ -114,3 +114,9 @@ Vérifications sur données temporaires ou synthétiques : 12 tests Node, 38 tes
 Le durcissement HTTP, ML, TLS et NTFS (01fcf69) est publié sur main. Le nouveau lot ajoute la rubrique **Administration des comptes** réservée au super administrateur. La liste signale l'état MFA. La création, la modification de rôle ou d'état et la révocation utilisent l'API existante.
 
 La recette Chrome utilise une base temporaire. Elle couvre la création, le refus d'accès d'un surveillant, la révocation, le changement de rôle, la désactivation, la réactivation, le refus de modifier le dernier super administrateur et la pagination sur un écran de 390 px. Les 12 tests Node et les 38 tests Python passent également.
+
+## Consultation du journal d’audit
+
+L’administration des comptes (e3ab590) est publiée sur main. La rubrique **Journal d’audit** permet aux super administrateurs, administrateurs et auditeurs de consulter le journal métier actif, en lecture seule. Elle affiche le rôle historique, les références de ressources et les détails disponibles, avec pagination et actualisation.
+
+La recette Chrome couvre le journal vide, la lecture après création, la décision de revue, la pagination pendant de nouvelles opérations, l’écran de 390 px, l’accès de l’auditeur et le refus du surveillant. Le test utilise une base temporaire. Les 12 tests Node et les 38 tests Python passent également.
