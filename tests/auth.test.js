@@ -25,6 +25,39 @@ test('a session expires and can be revoked, only its digest is persisted', async
   }
 });
 
+test('a collaborator chooses a password through an expiring invitation usable once', async () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    let now = 1000;
+    const auth = createAuth(db, () => now, () => Buffer.alloc(32, 9));
+    const owner = await auth.createAccount('owner', 'superadmin', password);
+    const mfa = require('../mfa');
+    const secret = Buffer.alloc(20, 1);
+    auth.enrollMfa('owner', secret);
+    const login = await auth.login('owner', password, mfa.totp(secret, Math.floor(now / 30000)));
+    const req = { headers: { cookie: 'edumind_session=' + login.token } };
+    assert.throws(() => auth.createInvitation(req, { username: 'new-admin', role: 'admin' }), { status: 400 });
+    const details = { username: 'repo-member', role: 'proctor' };
+    const original = auth.createInvitation(req, details);
+    const invitation = auth.createInvitation(req, details);
+    assert.notEqual(invitation.code, original.code);
+    assert.equal(db.prepare('SELECT code_digest FROM auth_invitations').get().code_digest.includes(invitation.code), false);
+    await assert.rejects(auth.acceptInvitation({ code: original.code, password }), { status: 400 });
+    await assert.rejects(auth.acceptInvitation({ code: invitation.code, password: 'short' }), { status: 400 });
+    const member = await auth.acceptInvitation({ code: invitation.code, password, role: 'superadmin' });
+    assert.equal(member.username, details.username);
+    assert.equal(member.role, 'proctor');
+    assert.equal((await auth.login(member.username, password)).account.id, member.id);
+    await assert.rejects(auth.acceptInvitation({ code: invitation.code, password }), { status: 400 });
+    const expired = auth.createInvitation(req, { username: 'another-member', role: 'auditor' });
+    now = expired.expires;
+    await assert.rejects(auth.acceptInvitation({ code: expired.code, password }), { status: 400 });
+    assert.notEqual(member.id, owner.id);
+  } finally {
+    db.close();
+  }
+});
+
 test('all five roles have explicit route rights and unknown routes default to deny', () => {
   for (const role of ['superadmin','admin','exam_manager','proctor','auditor']) {
     assert.equal(permits(role,'GET','/api/state'), true);

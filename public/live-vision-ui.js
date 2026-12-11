@@ -21,7 +21,7 @@ const liveVisionPanel = (() => {
       <h1>Analyse vidéo locale</h1>
       <p>Utilisez une source autorisée. Le serveur local conserve les observations pour revue humaine.</p>
       <div class="card">
-        <label>Examen<select data-exam></select></label>
+        <label for="live-vision-exam">Examen</label><select id="live-vision-exam" data-exam></select>
         <label>Fichier vidéo à analyser<input type="file" accept="video/*" data-file></label>
         <button type="button" data-camera disabled>Activer la webcam</button>
         <button type="button" data-play disabled>Analyser le fichier</button>

@@ -15,6 +15,9 @@ const managers = [role.superadmin, role.admin, role.exam_manager];
 const admins = [role.superadmin, role.admin];
 const reviewers = [...admins, role.proctor];
 const all = Object.values(role);
+const invitedRoles = [role.exam_manager, role.proctor, role.auditor];
+const isUsername = value => typeof value === 'string' && /^[a-z][a-z0-9_.-]{2,39}$/.test(value);
+const isPassword = value => typeof value === 'string' && Buffer.byteLength(value) >= 14 && Buffer.byteLength(value) <= 256;
 const routes = new Map([
   ['GET /api/state', all],
   ['GET /api/audit', [...admins, role.auditor]],
@@ -24,6 +27,7 @@ const routes = new Map([
   ['GET /api/auth/accounts', [role.superadmin]],
   ['POST /api/auth/accounts', [role.superadmin]],
   ['POST /api/auth/accounts/update', [role.superadmin]],
+  ['POST /api/auth/invitations', [role.superadmin]],
   ['POST /api/auth/password', all],
   ['POST /api/auth/assign', managers],
   ['GET /api/ml/status', [...admins, role.proctor]],
@@ -86,6 +90,13 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
       role TEXT NOT NULL CHECK(role IN ('superadmin','admin','exam_manager','proctor','auditor')),
       salt TEXT NOT NULL, password_hash TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS auth_invitations(
+      username TEXT PRIMARY KEY,
+      role TEXT NOT NULL CHECK(role IN ('exam_manager','proctor','auditor')),
+      code_digest TEXT NOT NULL UNIQUE,
+      expires INTEGER NOT NULL,
+      issuer_id INTEGER NOT NULL REFERENCES auth_accounts(id)
+    );
     CREATE TABLE IF NOT EXISTS auth_account_state(
       account_id INTEGER PRIMARY KEY REFERENCES auth_accounts(id),
       enabled INTEGER NOT NULL CHECK(enabled IN (0,1))
@@ -113,10 +124,17 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
       .run(now(), accountId ?? null, action);
   }
 
+  function insertAccount(username, accountRole, salt, hash, actor) {
+    const record = db.prepare('INSERT INTO auth_accounts(username,role,salt,password_hash) VALUES(?,?,?,?)')
+      .run(username, accountRole, salt.toString('hex'), hash.toString('hex'));
+    const id = Number(record.lastInsertRowid);
+    audit(actor, 'account.created:' + id);
+    return { id, username, role: accountRole };
+  }
+
   async function createAccount(username, accountRole, password, actor, initial = false, req = null) {
-    if (typeof username !== 'string' || !/^[a-z][a-z0-9_.-]{2,39}$/.test(username) ||
-        typeof accountRole !== 'string' || !Object.hasOwn(role, accountRole) || typeof password !== 'string' ||
-        Buffer.byteLength(password) < 14 || Buffer.byteLength(password) > 256) {
+    if (!isUsername(username) || typeof accountRole !== 'string' || !Object.hasOwn(role, accountRole) ||
+        !isPassword(password)) {
       throw new PublicHttpError(400,'Nom de compte, rôle ou longueur du mot de passe invalide.');
     }
     const salt = randomBytes(16);
@@ -130,11 +148,9 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
         db.exec('ROLLBACK');
         return null;
       }
-      const record = db.prepare('INSERT INTO auth_accounts(username,role,salt,password_hash) VALUES(?,?,?,?)')
-        .run(username, accountRole, salt.toString('hex'), hash.toString('hex'));
-      audit(actor, 'account.created:' + record.lastInsertRowid);
+      const account = insertAccount(username, accountRole, salt, hash, actor);
       db.exec('COMMIT');
-      return { id: Number(record.lastInsertRowid), username, role: accountRole };
+      return account;
     } catch (error) {
       db.exec('ROLLBACK');
       throw error;
@@ -150,6 +166,60 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
     } catch (error) {
       db.exec('ROLLBACK');
       throw error;
+    }
+  }
+
+  function createInvitation(req, { username, role: accountRole }) {
+    const actor = current(req);
+    if (actor?.role !== role.superadmin) throw new PublicHttpError(403, 'Accès refusé.');
+    if (!isUsername(username) || !invitedRoles.includes(accountRole)) {
+      throw new PublicHttpError(400, 'Identifiant ou rôle d’invitation invalide.');
+    }
+    if (db.prepare('SELECT 1 FROM auth_accounts WHERE username=?').get(username)) {
+      throw new PublicHttpError(409, 'Un compte utilise déjà cet identifiant.');
+    }
+    const time = now();
+    const expires = time + 24 * 3600 * 1000;
+    const code = randomBytes(24).toString('base64url');
+    return transaction(() => {
+      db.prepare('DELETE FROM auth_invitations WHERE expires<=?').run(time);
+      db.prepare(`
+        INSERT INTO auth_invitations(username,role,code_digest,expires,issuer_id) VALUES(?,?,?,?,?)
+        ON CONFLICT(username) DO UPDATE SET
+          role=excluded.role,code_digest=excluded.code_digest,expires=excluded.expires,issuer_id=excluded.issuer_id
+      `).run(username, accountRole, digest(code), expires, actor.id);
+      audit(actor.id, 'invitation.issued:' + username);
+      return { username, code, expires };
+    });
+  }
+
+  const findInvitation = db.prepare(`
+    SELECT i.username,i.role,i.issuer_id FROM auth_invitations i
+    JOIN auth_accounts a ON a.id=i.issuer_id
+    LEFT JOIN auth_account_state s ON s.account_id=a.id
+    WHERE i.code_digest=? AND i.expires>? AND a.role='superadmin' AND COALESCE(s.enabled,1)=1
+      AND NOT EXISTS (SELECT 1 FROM auth_accounts u WHERE u.username=i.username)
+  `);
+  const activating = new Set();
+  const expiredInvitation = () => new PublicHttpError(400, 'Invitation invalide, expirée ou déjà utilisée.');
+
+  async function acceptInvitation({ code, password }) {
+    if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(code)) throw expiredInvitation();
+    if (!isPassword(password)) throw new PublicHttpError(400, 'Choisissez un mot de passe de 14 à 256 octets.');
+    const key = digest(code);
+    if (activating.has(key) || !findInvitation.get(key, now())) throw expiredInvitation();
+    activating.add(key);
+    try {
+      const salt = randomBytes(16);
+      const hash = await derive(password, salt, 32, options);
+      return transaction(() => {
+        const invitation = findInvitation.get(key, now());
+        if (!invitation) throw expiredInvitation();
+        db.prepare('DELETE FROM auth_invitations WHERE code_digest=?').run(key);
+        return insertAccount(invitation.username, invitation.role, salt, hash, invitation.issuer_id);
+      });
+    } finally {
+      activating.delete(key);
     }
   }
 
@@ -341,7 +411,7 @@ function createAuth(db, now = Date.now, getMfaKey = () => null) {
       if (account) audit(account.id, 'session.revoked');
     }
   }
-  return { createAccount, login, current, logout, audit, enrollMfa, recoverPassword, revokeSessions, listAccounts, updateAccount, changePassword };
+  return { createAccount, createInvitation, acceptInvitation, login, current, logout, audit, enrollMfa, recoverPassword, revokeSessions, listAccounts, updateAccount, changePassword };
 }
 
 function cookie(value, maxAge = lifetime, secure = false) {

@@ -6,6 +6,17 @@ ExamWatch assiste le surveillant en signalant des événements expérimentaux à
 
 Version 0.2.0 pour la démonstration académique. [Manuel Windows](docs/manuel-utilisateur.md) · [Scénario de soutenance](docs/soutenance.md) · [Résultats vidéo annotés](docs/cv-objectron.md)
 
+## Contexte et problématique
+
+Une session d’examen mobilise des salles, des surveillants et des listes d’étudiants. Quand ces informations sont réparties entre plusieurs fichiers, il devient difficile de repérer les conflits de réservation, de savoir qui est inscrit et de retrouver les décisions prises pendant la surveillance. ExamWatch rassemble ces opérations dans une application locale et permet aux surveillants de revoir les observations vidéo associées à leurs examens.
+
+## Objectifs du projet
+
+- Planifier les examens, gérer le catalogue des matières et attribuer les places selon les inscriptions et la capacité des salles.
+- Donner à chaque membre de l’équipe un accès individuel adapté à son rôle et à ses examens.
+- Détecter des objets visibles sur des vidéos autorisées et enregistrer les observations pour une revue humaine.
+- Évaluer les modèles et leurs limites à partir de données annotées et de mesures reproductibles.
+
 ## Fonctionnalités
 
 - Gestion des salles, catalogue des matières, examens, inscriptions, places et listes de présence.

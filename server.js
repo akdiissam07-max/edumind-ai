@@ -171,12 +171,14 @@ async function handle(req,res){
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
  const apiRequest = route.startsWith('/api/');
  const login = req.method==='POST' && route==='/api/auth/login';
- let account = apiRequest && !login ? auth.current(req) : null;
+ const acceptInvite = req.method==='POST' && route==='/api/auth/invitations/accept';
+ const anonymousRoute = login || acceptInvite;
+ let account = apiRequest && !anonymousRoute ? auth.current(req) : null;
  if (apiRequest) {
   res.setHeader('Cache-Control','no-store');
-  if (!login && !account) return send(res,401,denied);
-  if (!login && !knownRoute(req.method,route)) return send(res,404,{error:'Route inconnue'});
-  if (!login && !permits(account.role,req.method,route)) return send(res,403,forbidden);
+  if (!anonymousRoute && !account) return send(res,401,denied);
+  if (!anonymousRoute && !knownRoute(req.method,route)) return send(res,404,{error:'Route inconnue'});
+  if (!anonymousRoute && !permits(account.role,req.method,route)) return send(res,403,forbidden);
   if (req.method==='POST' && req.headers.origin!==`${protocol}://${host}`) return send(res,400,{error:'Origine non autorisée'});
   if (req.method==='GET' && route==='/api/auth/me') return send(res,200,account);
  }
@@ -245,13 +247,14 @@ async function handle(req,res){
    '/api/students/import': 800000,
   })[route] ?? 32000;
   const b=await readJson(req,maxBody);
-  if(login){
-   const admission=loginLimiter.take(b.username);
+  if(anonymousRoute){
+   const admission=loginLimiter.take(acceptInvite?'invitation':b.username);
    if(!admission.allowed){
     res.setHeader('Retry-After',String(admission.retryAfter));
     return send(res,429,{error:'Trop de tentatives de connexion, réessayez bientôt'});
    }
    if(admission.delayMs)await new Promise(resolve=>setTimeout(resolve,admission.delayMs));
+   if(acceptInvite)return send(res,201,await auth.acceptInvitation(b));
    const session=await auth.login(b.username,b.password,b.otp);
    if(!session)return send(res,401,{error:'Identifiants invalides'});
    res.setHeader('Set-Cookie',sessionCookie(session.token));
@@ -260,6 +263,7 @@ async function handle(req,res){
   account=auth.current(req);
   if(!account)return send(res,401,denied);
   if(!permits(account.role,req.method,route))return send(res,403,forbidden);
+  if(route==='/api/auth/invitations')return send(res,201,auth.createInvitation(req,b));
   if(route==='/api/auth/accounts/update'){
    const result=auth.updateAccount(req,b.account_id,b);
    if(result.status!==200)return send(res,result.status,{error:result.error});

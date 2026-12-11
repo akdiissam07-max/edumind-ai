@@ -47,6 +47,15 @@ Double-cliquez sur `demarrer-examwatch.cmd`, attendez le message de démarrage, 
 
 Après utilisation, déconnectez-vous dans l’interface et appuyez sur **Ctrl+C** dans la console du serveur pour arrêter l’application.
 
+## Inviter un collaborateur du dépôt GitHub
+
+1. Sur GitHub, vérifiez que la personne figure parmi les collaborateurs du dépôt. Choisissez ensuite son identifiant local, par exemple son pseudonyme GitHub en minuscules. Si le pseudonyme ne respecte pas le format affiché, choisissez un identifiant local équivalent.
+2. Connectez-vous à ExamWatch comme super administrateur avec votre MFA. Dans **Administration des comptes**, ouvrez **Inviter un collaborateur** et choisissez son rôle. Pour un surveillant, affectez aussi les examens dans le calendrier après l’activation du compte.
+3. Transmettez le code d’invitation en privé. Le code expire après 24 heures et peut être utilisé une seule fois. Générer un autre code pour le même identifiant invalide le précédent.
+4. Le collaborateur ouvre l’écran de connexion de cette installation, choisit **Activer un compte invité**, saisit le code et choisit son mot de passe. Il se connecte ensuite avec l’identifiant affiché et son mot de passe. Les rôles invités utilisent la connexion sans code MFA. Les administrateurs conservent leur MFA obligatoire.
+
+L’installation actuelle écoute sur l’adresse locale de son poste. Chaque autre poste qui installe une copie dispose de sa propre base. L’accès au dépôt GitHub sert à vérifier l’appartenance à l’équipe. Les comptes ExamWatch sont créés dans l’installation où l’invitation est activée.
+
 ## Préparer un examen
 
 1. Dans **Catalogue des matières**, ajoutez les matières utilisées. Dans **Salles & réservations**, créez une salle, puis choisissez une matière du catalogue ou saisissez un libellé libre pour réserver un créneau.

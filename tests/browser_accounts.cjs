@@ -21,6 +21,37 @@ module.exports = async function testAccounts(page, browser, base, data) {
   ]);
   assert.deepEqual(Object.keys((await list.json()).accounts[0]).sort(),
     ['enabled', 'id', 'mfa_enrolled', 'role', 'username']);
+  await page.getByText('Inviter un collaborateur', { exact: true }).click();
+  await page.getByLabel('Identifiant du collaborateur').fill('invite-navigateur');
+  await page.getByLabel('Rôle du collaborateur').selectOption('proctor');
+  await page.getByRole('button', { name: 'Générer l’invitation' }).click();
+  await page.getByText('Transmettez le code en privé à invite-navigateur.').waitFor();
+  const code = await page.getByLabel('Code privé, valable 24 heures').inputValue();
+  assert.match(code, /^[A-Za-z0-9_-]{32}$/);
+  const inviteContext = await browser.newContext();
+  try {
+    const memberPage = await inviteContext.newPage();
+    await memberPage.goto(base);
+    await memberPage.getByText('Activer un compte invité', { exact: true }).click();
+    await memberPage.getByLabel('Code d’invitation').fill(code);
+    await memberPage.getByLabel('Choisir mon mot de passe').fill(password);
+    await memberPage.getByRole('button', { name: 'Activer mon compte' }).click();
+    await memberPage.getByText('Compte activé.', { exact: false }).waitFor();
+    assert.equal(await memberPage.getByLabel('Compte', { exact: true }).inputValue(), 'invite-navigateur');
+    await memberPage.getByLabel('Mot de passe', { exact: true }).fill(password);
+    await memberPage.getByRole('button', { name: 'Se connecter' }).click();
+    await memberPage.getByRole('button', { name: 'Se déconnecter', exact: true }).waitFor();
+    const post = (route, data) => inviteContext.request.post(base + '/api/auth/' + route, {
+      headers: { Origin: base }, data,
+    });
+    assert.equal((await post('invitations/accept', { code, password })).status(), 400);
+    assert.equal((await post('invitations', { username: 'unauthorized', role: 'proctor' })).status(), 403);
+    const member = await (await inviteContext.request.get(base + '/api/auth/me')).json();
+    assert.equal(member.role, 'proctor');
+    assert.equal((await (await inviteContext.request.get(base + '/api/state')).json()).sessions.length, 0);
+  } finally {
+    await inviteContext.close();
+  }
   await page.getByRole('button', { name: 'Créer un compte' }).click();
   await editor.getByLabel('Identifiant').fill('nom invalide');
   assert.equal(await editor.getByLabel('Identifiant').evaluate(input => input.validity.patternMismatch), true);

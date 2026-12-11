@@ -41,6 +41,26 @@ const accountAdmin = (() => {
         <h1>Administration des comptes</h1>
         <button type="button" data-create disabled>Créer un compte</button>
       </div>
+      <details class="card" data-invite-panel>
+        <summary>Inviter un collaborateur</summary>
+        <form data-invite-form>
+          <label>Identifiant du collaborateur
+            <input name="username" required pattern="[a-z][a-z0-9_.&#92;-]{2,39}" maxlength="40" autocomplete="off">
+          </label>
+          <label>Rôle du collaborateur
+            <select name="role">
+              <option value="proctor">Surveillant</option>
+              <option value="exam_manager">Gestionnaire des examens</option>
+              <option value="auditor">Auditeur</option>
+            </select>
+          </label>
+          <button type="submit">Générer l’invitation</button>
+        </form>
+        <label data-invite-result hidden>Code privé, valable 24 heures
+          <input data-invite-code readonly autocomplete="off">
+        </label>
+        <p role="status" data-invite-status></p>
+      </details>
       <p role="status" data-feedback></p>
       <div class="card account-table" tabindex="0" role="region" aria-label="Liste des comptes">
         <table>
@@ -85,9 +105,9 @@ const accountAdmin = (() => {
     const previous = get('[data-previous]');
     const next = get('[data-next]');
     const dialog = get('dialog');
-    const form = get('form');
+    const form = dialog.querySelector('form');
     const controls = form.elements;
-    const submit = get('[type="submit"]');
+    const submit = form.querySelector('[type="submit"]');
     const cancel = get('[data-cancel]');
     const hint = get('[data-hint]');
     const error = get('[role="alert"]');
@@ -95,6 +115,30 @@ const accountAdmin = (() => {
     const cursors = [0];
     let nextAfter = null;
     let save, focusBefore;
+    const invitation = get('[data-invite-form]');
+    invitation.onsubmit = async event => {
+      event.preventDefault();
+      const button = invitation.querySelector('button');
+      const result = get('[data-invite-result]');
+      const code = get('[data-invite-code]');
+      const status = get('[data-invite-status]');
+      button.disabled = true;
+      result.hidden = true;
+      code.value = '';
+      status.textContent = '';
+      try {
+        const created = await request('invitations', Object.fromEntries(new FormData(invitation)));
+        code.value = created.code;
+        result.hidden = false;
+        code.focus();
+        code.select();
+        status.textContent = 'Transmettez le code en privé à ' + created.username + '.';
+      } catch (failure) {
+        status.textContent = failure.message;
+      } finally {
+        button.disabled = false;
+      }
+    };
 
     function renderRow(account) {
       const row = table.insertRow();

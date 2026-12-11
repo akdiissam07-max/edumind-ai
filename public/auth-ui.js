@@ -68,6 +68,33 @@ async function authenticate() {
     message.textContent = 'Service de connexion indisponible.';
   }
   login.hidden = false;
+  const invitation = document.getElementById('invitation-form');
+  const invitationDetails = document.getElementById('accept-invitation');
+  const invitationMessage = document.getElementById('invitation-message');
+  invitation.onsubmit = async event => {
+    event.preventDefault();
+    const button = invitation.querySelector('button');
+    button.disabled = true;
+    invitationMessage.textContent = '';
+    try {
+      const response = await post('invitations/accept', Object.fromEntries(new FormData(invitation)));
+      const account = await response.json();
+      if (!response.ok) {
+        invitationMessage.textContent = account.error;
+        return;
+      }
+      invitation.reset();
+      invitationDetails.open = false;
+      message.textContent = 'Compte activé. Connectez-vous avec le mot de passe que vous venez de choisir.';
+      form.elements.username.value = account.username;
+      form.elements.password.focus();
+    } catch {
+      invitationMessage.textContent = 'Service de connexion indisponible.';
+    } finally {
+      invitation.elements.password.value = '';
+      button.disabled = false;
+    }
+  };
   form.onsubmit = async event => {
     event.preventDefault();
     const button = form.querySelector('button');

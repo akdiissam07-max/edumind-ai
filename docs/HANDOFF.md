@@ -1,5 +1,7 @@
 # Reprise du développement
 
+Les invitations sont émises par un super administrateur présent dans l’installation. Les codes, associés à un identifiant et à un rôle non privilégié, expirent après 24 heures. La base conserve leur empreinte et l’activation crée le compte dans la transaction qui consomme le code. Les tests unitaires et Chrome couvrent l’émission, l’activation et le contrôle du rôle.
+
 Dernière CI publiée validée sur `16c878e`, exécution 48848364624. Les lots suivants restent locaux en attente d’autorisation distincte. Les clips Objectron sont locaux et ignorés. Le banc vérifie leur SHA-256 et les conditions de reproductibilité figurent dans cv-objectron.md.
 
 La nouvelle page Analyse vidéo locale fonctionne avec `EXAMWATCH_CV_PYTHON`, `EXAMWATCH_CV_MODEL`, `EXAMWATCH_CV_RUNTIME` et `EXAMWATCH_CV_DEVICE`. Tests ordinaires sans poids. Recette HTTP optionnelle avec les poids épinglés et la sonde CUDA locale.
