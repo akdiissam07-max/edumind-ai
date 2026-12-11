@@ -111,3 +111,7 @@ La [première CI hébergée](https://github.com/akdiissam07-max/edumind-ai/actio
 Le registre ajoute quatre colonnes SQLite de façon compatible et conserve l’historique pendant l’archivage. Le calendrier ajoute un état à sessions avec programmé comme valeur de migration. Les mutations terminales et les conflits sont contrôlés côté serveur, dans la même transaction que leur audit. Les examens annulés gardent leurs liens et libèrent leurs réservations. Le tableau de bord consomme l’état filtré par rôle et l’état ML uniquement pour les rôles autorisés.
 
 Recettes locales dans tests/test_student_registry.py, tests/test_business_api.py, tests/browser_students.cjs et tests/browser_exams.cjs. Le scénario navigateur vérifie aussi le tableau de bord et le thème à 390 px.
+
+## Mise à jour isolée des dépendances d’images
+
+Installer les exigences depuis ml/requirements.txt dans le venv de l’application. Pillow 13.0.0 a été validé dans work/pillow-13 via PYTHONPATH, sans modification du Python courant. Le dossier temporaire n’est pas nécessaire aux installations neuves.

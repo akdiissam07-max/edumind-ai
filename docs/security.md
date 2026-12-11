@@ -181,3 +181,9 @@ Le menu **Journal d’audit** est accessible aux super administrateurs, administ
 L’archivage conserve la fiche et ses liens historiques, tout en retirant l’étudiant des nouvelles inscriptions. La suppression d’une fiche liée est refusée. Les événements de création, modification, archivage, restauration et placement font référence aux identifiants. Les champs d’identité demeurent hors du journal métier. Les exports de présence contrôlent le périmètre du surveillant et neutralisent les préfixes usuels de formule CSV.
 
 Le matricule protège les imports qui partagent des lignes entre lots, y compris quand un fichier ajoute de nouveaux étudiants. Les imports anciens sans matricule restent compatibles. Les homonymes sans matricule demandent une vérification humaine.
+
+## Revue locale des dépendances
+
+L’interrogation OSV du 11 décembre 2026 a signalé des avis pour Pillow 12.0.0, la version historique installée dans le Python de travail. Pillow 13.0.0 n’a renvoyé aucun avis à cette date. Le minimum passe à 13.0.0. Les onze contrôles HTTP/ML et les deux tests du pipeline ont réussi avec cette version installée dans un dossier de test isolé. Le Python principal de la machine n’a pas été modifié. [Notes de publication Pillow 13](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html)
+
+L’audit npm a renvoyé zéro avis pour les dépendances verrouillées. Le contrôle ciblé des fichiers suivis n’a relevé ni fichier de données versionné ni marqueur standard de clé privée, de jeton GitHub ou de clé AWS. Ce contrôle porte sur les fichiers suivis et les motifs vérifiés.

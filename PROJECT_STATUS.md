@@ -152,3 +152,7 @@ e577c62 et le correctif 4a38449 sont publiés sur main. L’[exécution GitHub A
 Le lot local ajoute matricule unique, groupe, promotion, filtres et pagination, archivage et restauration, avec préservation des inscriptions et des places. Les imports partiellement similaires utilisent le matricule pour éviter les doublons. Le calendrier couvre trois périodes, l’édition de l’examen programmé, ses transitions, la place manuelle et les conflits d’étudiants et de surveillants. Le tableau de bord affiche les données de l’API selon le rôle, avec thème persistant.
 
 Les 50 tests Python métier et sécurité, les 12 tests Node et la recette Chrome incluant les nouveaux parcours ont réussi sur des bases et comptes fictifs. Les matières restent des libellés par examen. La prochaine étape métier est un catalogue indépendant si ce référentiel doit être administré séparément.
+
+## Dépendance Pillow
+
+Le minimum Pillow est 13.0.0 après vérification des avis OSV. Les 11 contrôles HTTP/ML et les 2 tests du pipeline passent avec Pillow 13 isolé. Le programme Python installé sur la machine conserve son environnement de travail historique.
