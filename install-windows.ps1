@@ -27,7 +27,7 @@ if ($data.TrimEnd('\', '/') -ieq $application.TrimEnd('\', '/') -or
 
 $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
 $npm = (Get-Command npm.cmd -CommandType Application | Select-Object -First 1).Source
-& $node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)'
+& $node -e 'process.exit(parseInt(process.versions.node,10) >= 24 ? 0 : 1)'
 if ($LASTEXITCODE -ne 0) { throw 'Node.js 24 ou plus recent est requis.' }
 
 Push-Location $application
