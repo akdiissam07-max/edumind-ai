@@ -339,6 +339,47 @@ class BusinessApiTests(unittest.TestCase):
         self.assertEqual(self.request("/api/auth/logout", {})[0], 200)
         self.assertEqual(self.request("/api/state")[0], 401)
 
+    def test_student_csv_import_is_atomic_audited_and_idempotent(self):
+        route = "/api/students/import"
+        before = self.state()["students"]
+        rejected = "Prénom;Nom\r\nLina;Première\r\n;Incomplet\r\n"
+        self.assertEqual(self.request(route, {"csv": rejected})[0], 400)
+        self.assertEqual(self.request(route, {"csv": 'Prénom;Nom\n"non fermé;Nom'})[0], 400)
+        self.assertEqual(self.request(route, {"csv": "Prénom;Email\nLina;example.invalid"})[0], 400)
+        too_many = "Prénom;Nom\n" + "Lina;Exemple\n" * 501
+        self.assertEqual(self.request(route, {"csv": too_many})[0], 400)
+        self.assertEqual(self.request(route, {"csv": "x" * 131073})[0], 413)
+        self.assertEqual(self.state()["students"], before)
+
+        valid = '\ufeffNom;Prénom\r\n"Double; ""Nom""";Lina\r\nMartin;Élodie\r\n'
+        database = Path(self.directory.name) / "examwatch.sqlite"
+        with closing(sqlite3.connect(database)) as db, db:
+            db.executescript(
+                "CREATE TRIGGER block_test_import BEFORE INSERT ON business_audit "
+                "WHEN NEW.action='student.import' BEGIN SELECT RAISE(ABORT, 'test'); END;"
+            )
+        self.assertEqual(self.request(route, {"csv": valid})[0], 500)
+        self.assertEqual(self.state()["students"], before)
+        with closing(sqlite3.connect(database)) as db, db:
+            db.execute("DROP TRIGGER block_test_import")
+        status, result = self.request(route, {"csv": valid})
+        self.assertEqual(status, 201, result)
+        self.assertEqual(result["imported"], 2)
+        repeat = 'prenom,nom\nÉlodie,Martin\nLina,"Double; ""Nom"""\n'
+        status, result = self.request(route, {"csv": repeat})
+        self.assertEqual((status, result), (200, {"imported": 0, "already_imported": True}))
+        new_students = self.state()["students"][len(before):]
+        self.assertEqual([(row["first_name"], row["last_name"]) for row in new_students],
+                         [("Lina", 'Double; "Nom"'), ("Élodie", "Martin")])
+        entries = self.request("/api/audit")[1]["entries"]
+        self.assertEqual([entry["action"] for entry in entries], ["student.import"])
+        self.assertNotIn("Martin", json.dumps(entries, ensure_ascii=False))
+        self.assertEqual(self.request("/api/auth/accounts", {
+            "username": "import-auditor", "role": "auditor", "password": TEST_PASSWORD,
+        })[0], 201)
+        self.opener = login(self.base, "import-auditor")
+        self.assertEqual(self.request(route, {"csv": valid})[0], 403)
+
     def test_students_and_exam_registrations(self):
         first = self.create_session()
         second = self.create_session(room_id=2)

@@ -18,6 +18,27 @@ module.exports = async function testStudents(page, base) {
   const exam = state.sessions.find(session => session.subject === 'Examen navigateur inscriptions');
   await page.getByRole('button', { name: 'Étudiants et inscriptions', exact: true }).click();
   await page.getByRole('heading', { name: 'Étudiants et inscriptions' }).waitFor();
+  const importForm = page.locator('[data-import]');
+  const csvInput = importForm.getByLabel('Fichier CSV');
+  const upload = content => csvInput.setInputFiles({
+    name: 'étudiants.csv', mimeType: 'text/csv', buffer: Buffer.from(content, 'utf-8'),
+  });
+  const importButton = importForm.getByRole('button', { name: 'Importer le CSV' });
+  await upload('Nom;Prénom\nDouble;TESTCSV\n;Entrée invalide');
+  await importButton.click();
+  await importForm.getByText(/1 à 80 caractères/).waitFor();
+  assert.equal(await page.getByRole('row', { name: /TESTCSV/ }).count(), 0);
+  const validCsv = '\ufeffPrénom;Nom\r\nTESTCSV;Import fictif\r\nÉlodie;"Test; ""Import"""\r\n';
+  await upload(validCsv);
+  await importButton.click();
+  await importForm.getByText('2 étudiant(s) importé(s).', { exact: true }).waitFor();
+  await page.getByRole('row', { name: /TESTCSV/ }).waitFor();
+  await page.getByRole('row', { name: /Élodie/ }).waitFor();
+  await upload(validCsv);
+  await importButton.click();
+  await importForm.getByText('Cette liste a déjà été importée.').waitFor();
+  assert.equal(await page.getByRole('row', { name: /TESTCSV/ }).count(), 1);
+  console.log('PASS Chrome : rejet atomique, import CSV et refus du double import.');
   const studentForm = page.locator('[data-student]');
   await studentForm.getByLabel('Prénom', { exact: true }).fill('Lina');
   await studentForm.getByLabel('Nom', { exact: true }).fill('Inscription fictive');

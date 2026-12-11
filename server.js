@@ -13,6 +13,7 @@ const {PublicHttpError,classifyError,readJson}=require('./http-errors');
 const {createMlQuota,validateMlInput}=require('./ml-policy');
 const {attendanceCsv}=require('./attendance-csv');
 const {createStudentRegistry}=require('./student-registry');
+const {parseStudentCsv}=require('./student-csv');
 const certFile=process.env.EXAMWATCH_TLS_CERT;
 const keyFile=process.env.EXAMWATCH_TLS_KEY;
 if (Boolean(certFile)!==Boolean(keyFile) ||
@@ -206,7 +207,11 @@ async function handle(req,res){
  }
  if(req.method==='POST'&&url.pathname.startsWith('/api/')){
   if (!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')) return send(res,415,{error:'JSON requis'});
-  const maxBody=route==='/api/ml/predict'?8000000:route==='/api/ml/sample'?2800000:32000;
+  const maxBody = ({
+   '/api/ml/predict': 8000000,
+   '/api/ml/sample': 2800000,
+   '/api/students/import': 800000,
+  })[route] ?? 32000;
   const b=await readJson(req,maxBody);
   if(login){
    const admission=loginLimiter.take(b.username);
@@ -291,6 +296,13 @@ async function handle(req,res){
   }
   if(route==='/api/students'){
    return send(res,201,audit.record(account,'student.create',()=>registry.create(b)));
+  }
+  if(route==='/api/students/import'){
+   const rows=parseStudentCsv(b.csv);
+   const batch=audit.record(account,'student.import',()=>registry.importStudents(rows));
+   return batch
+    ? send(res,201,{imported:batch.imported,already_imported:false})
+    : send(res,200,{imported:0,already_imported:true});
   }
   if(route==='/api/students/update'){
    const entry=audit.record(account,'student.update',()=>registry.update(b));

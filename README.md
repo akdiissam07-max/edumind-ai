@@ -47,6 +47,7 @@ L'illustration est indicative : Express et les connexions directes entre Python 
 Depuis le dépôt applicatif existant :
 
 ```powershell
+npm ci --ignore-scripts
 python -m venv .venv
 .venv\Scripts\python -m pip install -r ml/requirements.txt
 $env:EXAMWATCH_PYTHON = (Resolve-Path .venv\Scripts\python.exe).Path
@@ -82,3 +83,30 @@ Les comptes de gestion peuvent exporter les listes. Un surveillant peut exporter
 Le menu **Étudiants et inscriptions** est disponible pour les super administrateurs, administrateurs et gestionnaires des examens. Ajoutez ou corrigez les fiches du registre, puis choisissez un examen et enregistrez sa liste d’inscrits. Une fiche liée à un examen ou à une place peut être supprimée après retrait des liens concernés.
 
 Les nouvelles réservations de l’interface commencent avec une liste personnalisée vide. Les examens existants sans liste personnalisée conservent le mode Tous les étudiants. Pour placer les inscrits, ouvrir **Étudiants & places**, choisir l’examen et cliquer sur **Affecter les places**. Le CSV de présence reflète les places effectivement attribuées.
+
+## Importer des étudiants
+
+Dans **Étudiants et inscriptions**, choisissez un fichier CSV UTF-8 avec deux colonnes intitulées **Prénom** et **Nom**. Les colonnes peuvent être inversées. Le séparateur peut être un point-virgule ou une virgule. Exemple.
+
+```csv
+Prénom;Nom
+Lina;Exemple
+Élodie;Exemple
+```
+
+L’import accepte entre 1 et 500 lignes étudiantes et jusqu’à 128 Kio. Une ligne invalide annule l’ensemble de l’opération. Réimporter le même ensemble de lignes, même dans un ordre différent, ne crée pas de nouvelles fiches. Les lignes d’un nouveau lot créent chacune une fiche, y compris pour des homonymes. Ajoutez ensuite les étudiants à l’examen de votre choix.
+
+## Tests automatisés
+
+```powershell
+npm ci --ignore-scripts
+npm test
+python -m pip install -r ml/requirements-test.txt
+python -m unittest discover -s tests -v
+python ml/test_api.py
+python ml/test_pipeline.py
+npx --no-install playwright-core install chromium
+npm run test:browser
+```
+
+Pour utiliser Chrome déjà installé, définir EXAMWATCH_CHROME avec le chemin de son exécutable avant la recette navigateur. La recette HTTPS utilise OpenSSL. Les tests Windows incluent `tests/test-windows-acl.ps1`. Le workflow `.github/workflows/ci.yml` exécute les suites sur Ubuntu et Windows lors des mises à jour de main et des demandes de fusion vers main.

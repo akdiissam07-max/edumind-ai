@@ -134,3 +134,9 @@ Les commits 38c0efd et 8734e88 sont publiés sur main. Le lot suivant adapte la 
 Le registre permet de créer, modifier et supprimer une fiche libre. Les mutations sont auditées par identifiant. Les listes empêchent les doublons, les inscriptions explicites sur deux créneaux qui se chevauchent et le dépassement de la capacité. L’affectation vérifie aussi les conflits pour le mode Tous les étudiants. Une désinscription retire sa place dans la même transaction. Le plan et l’export CSV utilisent les places des inscrits.
 
 Validation du lot : 41 tests Python, 12 tests Node, 11 contrôles HTTP/ML et 2 tests du pipeline réussis. Chrome vérifie la gestion des fiches, l’inscription, le blocage de la suppression d’une fiche liée, la désinscription, l’affectation, le téléchargement du CSV et l’affichage à 390 px.
+
+## Import CSV et intégration continue
+
+4b37780 est publié sur main. Le lot suivant ajoute l’import UTF-8 dans **Étudiants et inscriptions**, avec contrôle des colonnes, import intégral ou annulé et protection contre le réimport d’un lot identique. Le journal enregistre un identifiant de lot, sans les noms.
+
+Le workflow GitHub Actions couvre Ubuntu et Windows, avec tests Node, API, HTTPS, apprentissage et prédiction, tests navigateur et vérification des ACL sous Windows. La syntaxe a été validée par actionlint. Le lot reste local. Une première exécution hébergée sera possible après publication.

@@ -93,3 +93,9 @@ Les tests test_business_api.py et browser_audit.cjs couvrent l’export sur donn
 8734e88 est le dernier commit publié. Le lot local ajoute student-registry.js et public/students-ui.js. La présence d’une ligne exam_registration_lists signifie que l’examen utilise une liste explicite, y compris si exam_registrations ne contient aucun étudiant. L’absence de ligne conserve l’affectation historique de tous les étudiants du registre. Les réservations de l’interface demandent une liste explicite. L’ancienne API reste compatible si le paramètre registration_mode est omis.
 
 La journalisation et les mutations sont transactionnelles. Les noms restent dans SQLite et ne sont pas écrits dans l’audit métier. Les tests métier et Chrome utilisent des données fictives. La publication du lot local nécessite une autorisation.
+
+## Import CSV et intégration continue
+
+4b37780 est publié sur main. L’import POST /api/students/import est réservé aux rôles de gestion. Il utilise les en-têtes Prénom et Nom, avec validation des noms en amont de l’écriture. L’empreinte du contenu normalisé identifie une répétition. Le lot, les fiches, l’empreinte et l’entrée d’audit sont persistés dans la même transaction. La recette Chrome couvre le rejet, l’import et le réimport.
+
+Le workflow .github/workflows/ci.yml et package-lock.json rendent les commandes de recette disponibles à partir d’une installation propre. Le workflow vérifie la présence d’OpenSSL pour éviter que la recette HTTPS soit ignorée. Restent la publication du lot et la vérification de la première exécution GitHub Actions.

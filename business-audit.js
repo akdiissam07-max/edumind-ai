@@ -10,6 +10,7 @@ const resources = new Map([
   ['exam.allocate', 'exam'],
   ['exam.registrations', 'exam'],
   ['student.create', 'student'],
+  ['student.import', 'student_import'],
   ['student.update', 'student'],
   ['student.delete', 'student'],
   ['exam.assign_proctor', 'exam'],

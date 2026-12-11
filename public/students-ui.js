@@ -24,6 +24,13 @@ const studentPanel = (() => {
             <button type="button" class="account-secondary" data-cancel hidden>Annuler</button>
             <p role="status" data-student-status></p>
           </form>
+          <form class="card" data-import>
+            <h2>Importer des étudiants</h2>
+            <p>CSV UTF-8 avec les colonnes Prénom et Nom. Jusqu’à 500 étudiants et 128 Kio.</p>
+            <label>Fichier CSV<input type="file" name="csv" accept=".csv,text/csv" required></label>
+            <button>Importer le CSV</button>
+            <p role="status" data-import-status></p>
+          </form>
           <div class="card student-list">
             <h2>Liste des étudiants</h2>
             <table>
@@ -57,6 +64,9 @@ const studentPanel = (() => {
     const studentFields = studentForm.elements;
     const cancel = get('[data-cancel]');
     const studentStatus = get('[data-student-status]');
+    const importForm = get('[data-import]');
+    const importSubmit = importForm.querySelector('button');
+    const importStatus = get('[data-import-status]');
     const rows = get('tbody');
     const roster = get('[data-registration]');
     const sessionSelect = roster.elements.session_id;
@@ -67,7 +77,7 @@ const studentPanel = (() => {
     const save = roster.querySelector('button');
     const fieldset = roster.querySelector('fieldset');
     let data, editing, rosterRequest = 0, studentBusy = false, rosterReady = false;
-    studentSubmit.disabled = mode.disabled = save.disabled = true;
+    studentSubmit.disabled = importSubmit.disabled = mode.disabled = save.disabled = true;
 
     const checked = () => [...choices.querySelectorAll('input:checked')].map(input => Number(input.value));
     function updateCount() {
@@ -122,21 +132,29 @@ const studentPanel = (() => {
       }
     }
 
+    function setStudentBusy(value) {
+      studentBusy = studentSubmit.disabled = importSubmit.disabled = value;
+    }
+
+    async function refreshStudents() {
+      await refresh();
+      data = state;
+      if (panel.isConnected) showStudents(checked());
+    }
+
     async function changeStudent(route, body, success) {
       if (studentBusy) return;
-      studentBusy = studentSubmit.disabled = true;
+      setStudentBusy(true);
       studentStatus.textContent = '';
       try {
         await api(route, body);
-        await refresh();
-        data = state;
-        showStudents(checked());
+        await refreshStudents();
         startEdit();
         studentStatus.textContent = success;
       } catch (error) {
         studentStatus.textContent = error.message;
       } finally {
-        studentBusy = studentSubmit.disabled = false;
+        setStudentBusy(false);
       }
     }
 
@@ -172,6 +190,35 @@ const studentPanel = (() => {
       if (editing) fields.id = editing.id;
       changeStudent(editing ? 'students/update' : 'students', fields, editing ? 'Étudiant modifié.' : 'Étudiant ajouté.');
     };
+    importForm.onsubmit = async event => {
+      event.preventDefault();
+      if (studentBusy) return;
+      const file = importForm.elements.csv.files[0];
+      if (!file) return;
+      if (file.size > 131072) {
+        importStatus.textContent = 'Le fichier CSV dépasse 128 Kio.';
+        return;
+      }
+      setStudentBusy(true);
+      importStatus.textContent = 'Import en cours…';
+      try {
+        let csv;
+        try {
+          csv = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+        } catch {
+          throw Error('Le fichier doit être un CSV encodé en UTF-8.');
+        }
+        const result = await api('students/import', { csv });
+        if (result.imported) await refreshStudents();
+        importForm.reset();
+        importStatus.textContent = result.already_imported
+          ? 'Cette liste a déjà été importée.' : result.imported + ' étudiant(s) importé(s).';
+      } catch (error) {
+        importStatus.textContent = error.message;
+      } finally {
+        setStudentBusy(false);
+      }
+    };
     sessionSelect.onchange = loadRoster;
     mode.onchange = updateCount;
     roster.onsubmit = async event => {
@@ -196,7 +243,7 @@ const studentPanel = (() => {
     try {
       data = await api('state');
       if (!panel.isConnected) return;
-      studentSubmit.disabled = false;
+      studentSubmit.disabled = importSubmit.disabled = false;
       showStudents();
       for (const exam of data.sessions) {
         const room = data.rooms.find(item => item.id === exam.room_id);

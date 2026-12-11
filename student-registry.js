@@ -1,5 +1,6 @@
 'use strict';
 
+const { createHash } = require('node:crypto');
 const { PublicHttpError } = require('./http-errors');
 const validId = id => Number.isSafeInteger(id) && id > 0;
 
@@ -24,6 +25,10 @@ function createStudentRegistry(db) {
       session_id INTEGER NOT NULL REFERENCES exam_registration_lists(session_id) ON DELETE CASCADE,
       student_id INTEGER NOT NULL REFERENCES students(id),
       PRIMARY KEY(session_id, student_id)
+    );
+    CREATE TABLE IF NOT EXISTS student_imports (
+      id INTEGER PRIMARY KEY,
+      fingerprint TEXT NOT NULL UNIQUE
     );
     CREATE INDEX IF NOT EXISTS exam_registrations_student ON exam_registrations(student_id);
     CREATE INDEX IF NOT EXISTS assignments_student ON assignments(student_id);
@@ -70,21 +75,34 @@ function createStudentRegistry(db) {
       : { mode: 'all', student_ids: [] };
   }
 
+  function create(body) {
+    const names = [readName(body.first_name), readName(body.last_name)];
+    const record = db.prepare(`
+      INSERT INTO students(id,first_name,last_name)
+      SELECT MAX(
+        COALESCE((SELECT MAX(id) FROM students),0),
+        COALESCE((SELECT CAST(value AS INTEGER) FROM app_metadata WHERE key='last_student_id'),0)
+      )+1,?,? RETURNING id,first_name,last_name
+    `).get(...names);
+    db.prepare(`
+      INSERT INTO app_metadata(key,value) VALUES('last_student_id',?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value
+    `).run(String(record.id));
+    return record;
+  }
+
   return {
-    create(body) {
-      const names = [readName(body.first_name), readName(body.last_name)];
-      const record = db.prepare(`
-        INSERT INTO students(id,first_name,last_name)
-        SELECT MAX(
-          COALESCE((SELECT MAX(id) FROM students),0),
-          COALESCE((SELECT CAST(value AS INTEGER) FROM app_metadata WHERE key='last_student_id'),0)
-        )+1,?,? RETURNING id,first_name,last_name
-      `).get(...names);
-      db.prepare(`
-        INSERT INTO app_metadata(key,value) VALUES('last_student_id',?)
-        ON CONFLICT(key) DO UPDATE SET value=excluded.value
-      `).run(String(record.id));
-      return record;
+    create,
+
+    importStudents(rows) {
+      const validated = rows.map(row => ({ first_name: readName(row.first_name), last_name: readName(row.last_name) }));
+      const normalized = validated.map(row => JSON.stringify([row.first_name, row.last_name])).sort();
+      const fingerprint = createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+      const batch = db.prepare('INSERT INTO student_imports(fingerprint) VALUES(?) ON CONFLICT DO NOTHING RETURNING id')
+        .get(fingerprint);
+      if (!batch) return null;
+      for (const row of validated) create(row);
+      return { id: batch.id, imported: validated.length };
     },
 
     update(body) {

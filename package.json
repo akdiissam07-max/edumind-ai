@@ -1,1 +1,19 @@
-{"name":"examwatch","version":"0.1.0","private":true,"scripts":{"start":"node server.js"},"engines":{"node":">=24"}}
+{
+  "name": "examwatch",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/auth.test.js tests/audit-retention.test.js tests/login-limiter.test.js tests/http-security.test.js",
+    "test:browser": "node tests/browser_mfa.cjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "csv-parse": "7.0.3"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

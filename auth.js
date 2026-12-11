@@ -34,6 +34,7 @@ const routes = new Map([
   ['POST /api/rooms/delete', admins],
   ['POST /api/sessions', managers],
   ['POST /api/students', managers],
+  ['POST /api/students/import', managers],
   ['POST /api/students/update', managers],
   ['POST /api/students/delete', managers],
   ['GET /api/exams/registrations', managers],
