@@ -140,3 +140,7 @@ Validation du lot : 41 tests Python, 12 tests Node, 11 contrôles HTTP/ML et 2 t
 4b37780 est publié sur main. Le lot suivant ajoute l’import UTF-8 dans **Étudiants et inscriptions**, avec contrôle des colonnes, import intégral ou annulé et protection contre le réimport d’un lot identique. Le journal enregistre un identifiant de lot, sans les noms.
 
 Le workflow GitHub Actions couvre Ubuntu et Windows, avec tests Node, API, HTTPS, apprentissage et prédiction, tests navigateur et vérification des ACL sous Windows. La syntaxe a été validée par actionlint. Le lot reste local. Une première exécution hébergée sera possible après publication.
+
+## Première exécution GitHub Actions
+
+e577c62 est publié sur main. L’exécution 48779310245 a réussi sur Ubuntu 24.04. Sous Windows Server 2022, toutes les suites applicatives et navigateur ont réussi. L’étape ACL a produit les trois résultats attendus mais a transmis le code 1 du dernier cas négatif à GitHub Actions. Le correctif local fixe explicitement le code 0 après la recette complète. La seconde exécution hébergée nécessite sa publication.

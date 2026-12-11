@@ -38,3 +38,6 @@ try {
     }
     if (Test-Path -LiteralPath $fixture) { Remove-Item -LiteralPath $fixture }
 }
+
+# The last negative case intentionally returns 1 in the child process.
+exit 0
