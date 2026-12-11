@@ -22,6 +22,14 @@ Pour le premier compte, définir EXAMWATCH_DATA_DIR sur la même valeur que Data
 
 Ouvrir http://127.0.0.1:3100 ou suivre la configuration HTTPS du guide de sécurité. Arrêter l’application avec Ctrl+C dans la console de lancement. L’installateur ne crée pas de service permanent.
 
+## Diagnostic du laboratoire sous Windows
+
+Après installation des paquets Python, l’installateur importe le moteur ML. Il écrit la configuration avec le laboratoire activé uniquement après la réussite de ce contrôle. Si l’import échoue, lisez le type d’erreur et le module affichés.
+
+Une recette sur le poste de développement a confirmé que la version Windows de scikit-learn 1.10.0 distribuée par PyPI contenait deux extensions CPython 3.12 détectées comme non signées par Authenticode. Windows a bloqué le chargement de `_base.cp312-win_amd64.pyd` et de `_loss.cp312-win_amd64.pyd`. Les événements CodeIntegrity 3033 et 3077 confirment une politique appliquée. [Signification des événements App Control](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/operations/event-id-explanations)
+
+Dans ce cas, utilisez le mode `-WithoutMl` pour la gestion des examens ou présentez les erreurs au responsable du poste afin qu’il valide une distribution Python et des dépendances compatibles avec sa politique. Conservez séparément toute installation de travail déjà validée.
+
 ## Mise à jour, sauvegarde et retour arrière
 
 Arrêter la version en cours et appliquer la [procédure de sauvegarde SQLite et de la clé MFA](security.md#sauvegarde-et-restauration-vérifiées). Installer la nouvelle version dans un dossier distinct, en conservant le dossier de l’ancienne version. Tester la nouvelle version avec une copie restaurée et des données fictives avant de lui confier la base courante.

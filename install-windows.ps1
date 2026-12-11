@@ -2,10 +2,21 @@
 param(
     [string]$DataDirectory = (Join-Path $env:LOCALAPPDATA 'EduMindAI\Data'),
     [string]$PythonExecutable = 'python',
-    [switch]$WithoutMl
+    [switch]$WithoutMl,
+    [switch]$Guided
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Guided) {
+    do {
+        $profile = Read-Host 'Choisissez M pour la gestion des examens ou L pour ajouter le laboratoire ML'
+    } until ($profile -in @('M', 'L'))
+    $WithoutMl = $profile -ieq 'M'
+    if (-not $WithoutMl) {
+        $selected = Read-Host 'Chemin complet de Python 3.12, ou Entree si python est dans le PATH'
+        if ($selected) { $PythonExecutable = $selected.Trim().Trim('"') }
+    }
+}
 $application = [IO.Path]::GetFullPath($PSScriptRoot)
 $data = [IO.Path]::GetFullPath($DataDirectory)
 $parentPrefix = $application.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
@@ -37,12 +48,20 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Installation Python en echec.' }
         & $isolated -m pip check
         if ($LASTEXITCODE -ne 0) { throw 'Dependances Python incoherentes.' }
+        & $isolated -E ml/check_runtime.py
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Le laboratoire ne demarre pas. Consultez docs/windows-installation.md pour le diagnostic et le profil -WithoutMl.'
+        }
     }
     New-Item -ItemType Directory -Path $data -Force | Out-Null
     $config = @{ DataDirectory = $data; UseLocalPython = -not $WithoutMl }
     $config | ConvertTo-Json -Compress | Set-Content -LiteralPath 'install-config.json' -Encoding UTF8
     Write-Output ('Installation terminee. Dossier des donnees : ' + $data)
-    Write-Output 'Suivez docs/windows-installation.md pour le premier compte MFA et le demarrage.'
+    Write-Output 'Lancez configurer-compte.cmd pour preparer le premier compte MFA.'
 } finally {
     Pop-Location
+}
+
+if ($Guided -and (Read-Host 'Creer le premier compte maintenant ? (o/N)') -ieq 'o') {
+    & (Join-Path $PSScriptRoot 'configurer-compte.ps1')
 }

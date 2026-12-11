@@ -4,6 +4,10 @@ EduMind AI organise les examens, les salles et les listes de présence. Il fonct
 
 ## Première installation
 
+Double-cliquez sur `installer-examwatch.cmd` et choisissez le profil de gestion des examens ou le profil avec laboratoire. Vous pourrez créer le premier compte et inscrire son MFA à la fin de l’installation.
+
+Pour une installation en ligne de commande :
+
 1. Extrayez l’archive dans un dossier local, par exemple `Documents\EduMind AI`. Conservez le dossier des données hors de ce dossier d’application.
 2. Ouvrez PowerShell 7 dans le dossier extrait. Vérifiez avec `node --version` que Node.js 24 ou plus récent est accessible. Pour le laboratoire, vérifiez aussi que l’exécutable Python choisi correspond à Python 3.12.
 3. Exécutez l’une des commandes ci-dessous. Si Windows bloque un script, faites vérifier la provenance et l’intégrité de l’archive par votre responsable informatique.
@@ -24,7 +28,9 @@ L’installateur affiche le dossier des données et l’inscrit dans `install-co
 
 ## Créer le premier compte et inscrire le MFA
 
-Dans PowerShell 7 et dans le dossier extrait, exécutez les commandes suivantes sur une installation neuve. Remplacez `administrateur` par votre nom de compte et choisissez à l’invite une phrase secrète d’au moins 14 octets.
+Après installation, double-cliquez sur `configurer-compte.cmd`. Saisissez un identifiant et une phrase secrète en privé. L’assistant affiche ensuite la clé à inscrire dans votre application TOTP.
+
+Pour la procédure en ligne de commande, dans PowerShell 7 et dans le dossier extrait, exécutez les commandes suivantes sur une installation neuve. Remplacez `administrateur` par votre nom de compte et choisissez à l’invite une phrase secrète d’au moins 14 octets.
 
 ```powershell
 $configuration = Get-Content -LiteralPath .\install-config.json -Raw | ConvertFrom-Json

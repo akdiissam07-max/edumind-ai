@@ -1,5 +1,7 @@
 # État du projet EduMind AI
 
+Stabilisation Windows. Le profil ML contrôle l’import du moteur natif avant d’activer le laboratoire. Les événements CodeIntegrity 3033 et 3077 ont confirmé le blocage des deux extensions scikit-learn du venv neuf sur ce poste. L’assistant guidé prépare le premier compte et son MFA.
+
 Le parcours d’invitation permet au super administrateur de créer un code pour un collaborateur et au destinataire de choisir son propre mot de passe. Voir le manuel pour le périmètre de l’installation locale.
 
 Jalon 0.2.0 préparé le 11 décembre 2026. Voir [la matrice de finalisation](docs/finalisation-matrice.md), [la recette vidéo externe](docs/cv-objectron.md) et [le manuel](docs/manuel-utilisateur.md). La CI publiée sur 16c878e est verte sur Ubuntu et Windows.

@@ -1,5 +1,7 @@
 # Reprise du développement
 
+Le profil Windows ML utilise le contrôle d’import de ml/check_runtime.py après pip check. Le blocage local de scikit-learn 1.10.0 est documenté dans windows-installation.md. Le profil métier et l’assistant de premier compte restent utilisables sans le laboratoire.
+
 Les invitations sont émises par un super administrateur présent dans l’installation. Les codes, associés à un identifiant et à un rôle non privilégié, expirent après 24 heures. La base conserve leur empreinte et l’activation crée le compte dans la transaction qui consomme le code. Les tests unitaires et Chrome couvrent l’émission, l’activation et le contrôle du rôle.
 
 Dernière CI publiée validée sur `16c878e`, exécution 48848364624. Les lots suivants restent locaux en attente d’autorisation distincte. Les clips Objectron sont locaux et ignorés. Le banc vérifie leur SHA-256 et les conditions de reproductibilité figurent dans cv-objectron.md.

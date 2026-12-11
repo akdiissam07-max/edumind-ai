@@ -1,5 +1,10 @@
 # Historique des changements EduMind AI
 
+## Stabilisation locale de la version 0.2.0
+
+- Invitations individuelles à usage unique pour les collaborateurs et choix privé du mot de passe.
+- Installation Windows guidée, assistant de premier compte MFA et contrôle de chargement du moteur ML.
+
 ## 0.2.0 · 11 décembre 2026
 
 - Catalogue des matières, association aux examens, conservation des libellés historiques et audit.
