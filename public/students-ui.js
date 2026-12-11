@@ -11,6 +11,7 @@ const studentPanel = (() => {
 
   async function open() {
     const panel = document.createElement('section');
+    panel.className = 'student-page';
     panel.innerHTML = `
       <h1>Étudiants et inscriptions</h1>
       <p data-load-status role="status">Chargement des étudiants et des examens…</p>
@@ -20,23 +21,46 @@ const studentPanel = (() => {
             <h2>Ajouter un étudiant</h2>
             <label>Prénom<input name="first_name" required maxlength="80"></label>
             <label>Nom<input name="last_name" required maxlength="80"></label>
+            <label>Matricule<input name="student_code" maxlength="64"></label>
+            <label>Groupe<input name="group_name" maxlength="80"></label>
+            <label>Promotion<input name="cohort" maxlength="80"></label>
             <button>Ajouter</button>
             <button type="button" class="account-secondary" data-cancel hidden>Annuler</button>
             <p role="status" data-student-status></p>
           </form>
           <form class="card" data-import>
             <h2>Importer des étudiants</h2>
-            <p>CSV UTF-8 avec les colonnes Prénom et Nom. Jusqu’à 500 étudiants et 128 Kio.</p>
+            <p>CSV UTF-8 avec Prénom et Nom. Matricule, Groupe et Promotion sont facultatifs. Maximum 500 étudiants et 128 Kio.</p>
             <label>Fichier CSV<input type="file" name="csv" accept=".csv,text/csv" required></label>
             <button>Importer le CSV</button>
             <p role="status" data-import-status></p>
           </form>
           <div class="card student-list">
             <h2>Liste des étudiants</h2>
-            <table>
-              <thead><tr><th scope="col">N°</th><th scope="col">Nom</th><th scope="col">Prénom</th><th scope="col">Actions</th></tr></thead>
-              <tbody></tbody>
-            </table>
+            <form data-filters class="student-filters">
+              <label>Rechercher<input type="search" name="q" maxlength="100" placeholder="Nom ou matricule"></label>
+              <label for="student-status">État</label>
+              <select id="student-status" name="status">
+                <option value="active">Actifs</option><option value="archived">Archivés</option><option value="all">Tous</option>
+              </select>
+              <label>Groupe<input name="group_name" maxlength="80"></label>
+              <label>Promotion<input name="cohort" maxlength="80"></label>
+              <button>Filtrer</button>
+            </form>
+            <p role="status" data-directory-status></p>
+            <div class="student-table" role="region" aria-label="Registre des étudiants" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">N°</th><th scope="col">Nom</th><th scope="col">Prénom</th>
+                  <th scope="col">Matricule</th><th scope="col">Groupe</th><th scope="col">Promotion</th>
+                  <th scope="col">État</th><th scope="col">Actions</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="student-pages">
+              <button type="button" data-previous class="account-secondary" disabled>Page précédente</button>
+              <span data-page-number>Page 1</span>
+              <button type="button" data-next class="account-secondary" disabled>Page suivante</button>
+            </div>
           </div>
         </div>
         <form class="card student-registration" data-registration>
@@ -68,6 +92,12 @@ const studentPanel = (() => {
     const importSubmit = importForm.querySelector('button');
     const importStatus = get('[data-import-status]');
     const rows = get('tbody');
+    const filters = get('[data-filters]');
+    const directoryStatus = get('[data-directory-status]');
+    const previous = get('[data-previous]');
+    const next = get('[data-next]');
+    let cursors = [null], nextBefore = null, directoryRequest = 0;
+    let directoryFilters = { status: 'active' };
     const roster = get('[data-registration]');
     const sessionSelect = roster.elements.session_id;
     const mode = roster.elements.mode;
@@ -83,23 +113,24 @@ const studentPanel = (() => {
     function updateCount() {
       fieldset.hidden = mode.value === 'all';
       count.textContent = mode.value === 'all'
-        ? data.students.length + ' étudiants concernés.' : checked().length + ' étudiants sélectionnés.';
+        ? data.students.filter(student => !student.archived_at).length + ' étudiants actifs concernés.'
+        : checked().length + ' étudiants sélectionnés.';
     }
 
-    function showStudents(ids = []) {
-      const selectedIds = new Set(ids);
+    function renderDirectory(students) {
       rows.replaceChildren();
-      choices.replaceChildren();
-      const students = [...data.students].sort((a, b) => a.last_name.localeCompare(b.last_name, 'fr') ||
-        a.first_name.localeCompare(b.first_name, 'fr') || a.id - b.id);
       for (const student of students) {
-        const name = student.first_name + ' ' + student.last_name;
         const row = rows.insertRow();
-        row.insertCell().textContent = student.id;
-        row.insertCell().textContent = student.last_name;
-        row.insertCell().textContent = student.first_name;
+        for (const value of [student.id, student.last_name, student.first_name, student.student_code,
+          student.group_name, student.cohort, student.archived_at ? 'Archivé' : 'Actif']) {
+          row.insertCell().textContent = value ?? '—';
+        }
         const actions = row.insertCell();
-        for (const [text, act] of [['Modifier', () => startEdit(student)], ['Supprimer', () => remove(student)]]) {
+        const archive = student.archived_at
+          ? ['Restaurer', () => changeStudent('students/restore', { id: student.id }, 'Étudiant restauré.')]
+          : ['Archiver', () => archiveStudent(student)];
+        for (const [text, act] of [['Modifier', () => startEdit(student)], archive,
+          ['Supprimer', () => remove(student)]]) {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = 'account-secondary';
@@ -107,13 +138,55 @@ const studentPanel = (() => {
           button.onclick = () => { if (!studentBusy) act(); };
           actions.append(button);
         }
+      }
+    }
+
+    async function loadDirectory(destination) {
+      const request = ++directoryRequest;
+      const params = new URLSearchParams(directoryFilters);
+      if (destination.at(-1) !== null) params.set('before', destination.at(-1));
+      previous.disabled = next.disabled = true;
+      directoryStatus.textContent = 'Chargement du registre…';
+      try {
+        const result = await api('students?' + params);
+        if (!panel.isConnected || request !== directoryRequest) return;
+        cursors = destination;
+        nextBefore = result.next_before;
+        renderDirectory(result.entries);
+        get('[data-page-number]').textContent = 'Page ' + cursors.length;
+        directoryStatus.textContent = result.entries.length ? '' : 'Aucun étudiant sur cette page.';
+      } catch (error) {
+        if (request !== directoryRequest) return;
+        renderDirectory([]);
+        nextBefore = null;
+        directoryStatus.textContent = error.message;
+      } finally {
+        if (request === directoryRequest) {
+          previous.disabled = cursors.length === 1;
+          next.disabled = nextBefore === null;
+        }
+      }
+    }
+
+    function showChoices(ids = []) {
+      const selectedIds = new Set(ids);
+      choices.replaceChildren();
+      const students = data.students.filter(student => !student.archived_at || selectedIds.has(student.id));
+      students.sort((a, b) => a.last_name.localeCompare(b.last_name, 'fr') ||
+        a.first_name.localeCompare(b.first_name, 'fr') || a.id - b.id);
+      for (const student of students) {
+        const name = student.first_name + ' ' + student.last_name;
         const label = document.createElement('label');
         const input = document.createElement('input');
         input.type = 'checkbox';
         input.value = student.id;
         input.checked = selectedIds.has(student.id);
-        input.onchange = updateCount;
-        label.append(input, document.createTextNode(name + ' · n° ' + student.id));
+        input.onchange = () => {
+          if (student.archived_at && !input.checked) label.remove();
+          updateCount();
+        };
+        const archived = student.archived_at ? ' (archivé)' : '';
+        label.append(input, document.createTextNode(name + ' · n° ' + student.id + archived));
         choices.append(label);
       }
       updateCount();
@@ -128,6 +201,9 @@ const studentPanel = (() => {
       if (student) {
         studentFields.first_name.value = student.first_name;
         studentFields.last_name.value = student.last_name;
+        studentFields.student_code.value = student.student_code ?? '';
+        studentFields.group_name.value = student.group_name ?? '';
+        studentFields.cohort.value = student.cohort ?? '';
         studentFields.first_name.focus();
       }
     }
@@ -139,7 +215,10 @@ const studentPanel = (() => {
     async function refreshStudents() {
       await refresh();
       data = state;
-      if (panel.isConnected) showStudents(checked());
+      if (panel.isConnected) {
+        showChoices(checked());
+        await loadDirectory([null]);
+      }
     }
 
     async function changeStudent(route, body, success) {
@@ -158,6 +237,12 @@ const studentPanel = (() => {
       }
     }
 
+    function archiveStudent(student) {
+      if (confirm('Archiver cet étudiant ? Ses inscriptions et places existantes seront conservées.')) {
+        changeStudent('students/archive', { id: student.id }, 'Étudiant archivé.');
+      }
+    }
+
     function remove(student) {
       if (confirm('Supprimer cet étudiant du registre ?')) {
         changeStudent('students/delete', { id: student.id }, 'Étudiant supprimé.');
@@ -173,7 +258,7 @@ const studentPanel = (() => {
         const result = await api('exams/registrations?session_id=' + sessionSelect.value);
         if (rosterRequest !== request || !panel.isConnected) return;
         mode.value = result.mode;
-        showStudents(result.student_ids);
+        showChoices(result.student_ids);
         rosterReady = true;
         rosterStatus.textContent = '';
       } catch (error) {
@@ -183,6 +268,13 @@ const studentPanel = (() => {
       }
     }
 
+    filters.onsubmit = event => {
+      event.preventDefault();
+      directoryFilters = Object.fromEntries([...new FormData(filters)].filter(([, value]) => value.trim()));
+      loadDirectory([null]);
+    };
+    previous.onclick = () => loadDirectory(cursors.slice(0, -1));
+    next.onclick = () => loadDirectory([...cursors, nextBefore]);
     cancel.onclick = () => { if (!studentBusy) startEdit(); };
     studentForm.onsubmit = event => {
       event.preventDefault();
@@ -244,7 +336,8 @@ const studentPanel = (() => {
       data = await api('state');
       if (!panel.isConnected) return;
       studentSubmit.disabled = importSubmit.disabled = false;
-      showStudents();
+      showChoices();
+      loadDirectory([null]);
       for (const exam of data.sessions) {
         const room = data.rooms.find(item => item.id === exam.room_id);
         sessionSelect.add(new Option(exam.subject + ' · ' + (room?.name ?? 'Salle inconnue') + ' · ' + new Date(exam.start).toLocaleString('fr-FR'), exam.id));

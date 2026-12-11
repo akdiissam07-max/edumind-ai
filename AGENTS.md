@@ -14,3 +14,5 @@
 - Découvrir et vérifier les outils réellement disponibles. Consulter Context7 pour les API, GitHub MCP pour le dépôt et la CI, Playwright ou Chrome DevTools pour les parcours et les outils UI/UX et d'analyse statique quand ils apportent une vérification concrète.
 - Solliciter les agents spécialisés autorisés pour les revues ML, vision, sécurité ou QA. Appliquer le TDD aux changements de comportement. Nommer seulement les outils effectivement utilisés.
 - Suivre les critères explicites dans PROJECT_STATUS.md et tenir un état de reprise vérifié dans docs/HANDOFF.md.
+
+- Garder les tests ordinaires indépendants des poids et d’un GPU. Pour la vision, identifier l’artefact exact, la licence, le SHA-256, le fournisseur et les conditions de mesure. Stocker les poids autorisés dans un dossier local ignoré par Git.

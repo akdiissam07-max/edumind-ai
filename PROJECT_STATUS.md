@@ -144,3 +144,11 @@ Le workflow GitHub Actions couvre Ubuntu et Windows, avec tests Node, API, HTTPS
 ## Première exécution GitHub Actions
 
 e577c62 est publié sur main. L’exécution 48779310245 a réussi sur Ubuntu 24.04. Sous Windows Server 2022, toutes les suites applicatives et navigateur ont réussi. L’étape ACL a produit les trois résultats attendus mais a transmis le code 1 du dernier cas négatif à GitHub Actions. Le correctif local fixe explicitement le code 0 après la recette complète. La seconde exécution hébergée nécessite sa publication.
+
+## CI hébergée et finalisation métier
+
+e577c62 et le correctif 4a38449 sont publiés sur main. L’[exécution GitHub Actions 48841950827](https://github.com/akdiissam07-max/edumind-ai/actions/runs/48841950827) a réussi sur Ubuntu 24.04 et Windows Server 2022.
+
+Le lot local ajoute matricule unique, groupe, promotion, filtres et pagination, archivage et restauration, avec préservation des inscriptions et des places. Les imports partiellement similaires utilisent le matricule pour éviter les doublons. Le calendrier couvre trois périodes, l’édition de l’examen programmé, ses transitions, la place manuelle et les conflits d’étudiants et de surveillants. Le tableau de bord affiche les données de l’API selon le rôle, avec thème persistant.
+
+Les 50 tests Python métier et sécurité, les 12 tests Node et la recette Chrome incluant les nouveaux parcours ont réussi sur des bases et comptes fictifs. Les matières restent des libellés par examen. La prochaine étape métier est un catalogue indépendant si ce référentiel doit être administré séparément.

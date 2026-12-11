@@ -103,3 +103,11 @@ Le workflow .github/workflows/ci.yml et package-lock.json rendent les commandes 
 ## Correctif du code de sortie ACL
 
 La [première CI hébergée](https://github.com/akdiissam07-max/edumind-ai/actions/runs/48779310245) a validé Ubuntu. Le [journal Windows](https://github.com/akdiissam07-max/edumind-ai/actions/runs/48779310245/job/149963243292) indique trois contrôles ACL réussis, suivis d’un code 1. GitHub Actions propageait le dernier code du sous-processus, attendu pour le fichier absent. Le script retourne désormais 0 une fois tous les contrôles et le nettoyage terminés. Une assertion ratée garde un échec réel.
+
+## Registre, calendrier et tableau de bord
+
+4a38449 est publié et les deux jobs de l’[exécution GitHub Actions 48841950827](https://github.com/akdiissam07-max/edumind-ai/actions/runs/48841950827) sont verts. Les résultats locaux du lot métier ne sont pas des résultats hébergés de ce commit.
+
+Le registre ajoute quatre colonnes SQLite de façon compatible et conserve l’historique pendant l’archivage. Le calendrier ajoute un état à sessions avec programmé comme valeur de migration. Les mutations terminales et les conflits sont contrôlés côté serveur, dans la même transaction que leur audit. Les examens annulés gardent leurs liens et libèrent leurs réservations. Le tableau de bord consomme l’état filtré par rôle et l’état ML uniquement pour les rôles autorisés.
+
+Recettes locales dans tests/test_student_registry.py, tests/test_business_api.py, tests/browser_students.cjs et tests/browser_exams.cjs. Le scénario navigateur vérifie aussi le tableau de bord et le thème à 390 px.

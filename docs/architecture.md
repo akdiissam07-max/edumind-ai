@@ -30,3 +30,7 @@ python ml/test_api.py
 ```
 
 Les tests synthétiques n'établissent pas une capacité réelle de détection de fraude. La validation visuelle automatisée n'était pas disponible selon le README.
+
+## Registre et examens
+
+student-registry.js gère les métadonnées des fiches et les listes d’inscription. exam-operations.js gère l’état des examens, les conflits de planification, l’affectation des surveillants et les places manuelles. Les mutations passent par business-audit.js. Le calendrier, le plan et le tableau de bord s’appuient sur le même état SQLite filtré par rôle.

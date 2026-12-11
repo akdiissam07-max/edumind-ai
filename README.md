@@ -110,3 +110,11 @@ npm run test:browser
 ```
 
 Pour utiliser Chrome déjà installé, définir EXAMWATCH_CHROME avec le chemin de son exécutable avant la recette navigateur. La recette HTTPS utilise OpenSSL. Les tests Windows incluent `tests/test-windows-acl.ps1`. Le workflow `.github/workflows/ci.yml` exécute les suites sur Ubuntu et Windows lors des mises à jour de main et des demandes de fusion vers main.
+
+## Registre, calendrier et tableau de bord
+
+**Étudiants et inscriptions** permet de filtrer le registre par recherche, groupe, promotion ou état. Le matricule est facultatif et unique lorsqu’il est renseigné. Le CSV accepte aussi les colonnes Matricule, Groupe et Promotion. Un matricule identique déjà présent est ignoré lors d’un nouvel import. Une identité différente sous le même matricule annule le lot. Conservez un matricule stable pour identifier les lignes communes entre plusieurs fichiers.
+
+**Archiver** masque un étudiant des nouvelles inscriptions et conserve ses places et inscriptions existantes. **Restaurer** le rend de nouveau disponible. La suppression définitive reste protégée lorsque des liens existent.
+
+Dans **Calendrier des examens**, choisissez une vue Jour, Semaine ou Mois. Ouvrez un examen pour modifier sa salle, sa matière ou son horaire tant qu’il est programmé. Les gestionnaires peuvent démarrer, terminer ou annuler l’examen selon son état, attribuer une place manuellement et affecter un surveillant. Une place libre du plan ouvre le même formulaire. Le **Tableau de bord** présente les données autorisées pour le rôle actif. Le bouton **Mode sombre** conserve le réglage de ce navigateur.

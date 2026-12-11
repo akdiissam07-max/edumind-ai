@@ -18,13 +18,22 @@ function parseStudentCsv(csv) {
   const fields = header.map(value => value.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase());
   const firstName = fields.indexOf('prenom');
   const lastName = fields.indexOf('nom');
-  if (fields.length !== 2 || firstName === -1 || lastName === -1) {
-    throw new PublicHttpError(400, 'Le CSV doit contenir les colonnes Prénom et Nom.');
+  const optional = { student_code: 'matricule', group_name: 'groupe', cohort: 'promotion' };
+  const allowed = ['prenom', 'nom', ...Object.values(optional)];
+  if (new Set(fields).size !== fields.length || fields.some(field => !allowed.includes(field)) ||
+      firstName === -1 || lastName === -1) {
+    throw new PublicHttpError(400, 'Le CSV doit contenir Prénom et Nom. Matricule, Groupe et Promotion sont facultatifs.');
   }
   if (students.length < 1 || students.length > 500) {
     throw new PublicHttpError(400, 'Le CSV doit contenir de 1 à 500 étudiants.');
   }
-  return students.map(row => ({ first_name: row[firstName], last_name: row[lastName] }));
+  return students.map(row => ({
+    first_name: row[firstName],
+    last_name: row[lastName],
+    ...Object.fromEntries(Object.entries(optional)
+      .filter(([, label]) => fields.includes(label))
+      .map(([key, label]) => [key, row[fields.indexOf(label)]])),
+  }));
 }
 
 module.exports = { parseStudentCsv };

@@ -42,6 +42,9 @@ module.exports = async function testStudents(page, base) {
   const studentForm = page.locator('[data-student]');
   await studentForm.getByLabel('Prénom', { exact: true }).fill('Lina');
   await studentForm.getByLabel('Nom', { exact: true }).fill('Inscription fictive');
+  await studentForm.getByLabel('Matricule', { exact: true }).fill('EDU-TEST-48');
+  await studentForm.getByLabel('Groupe', { exact: true }).fill('Groupe Démo');
+  await studentForm.getByLabel('Promotion', { exact: true }).fill('2026');
   await studentForm.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await page.getByText('Étudiant ajouté.', { exact: true }).waitFor();
   const student = page.getByRole('row', { name: /Inscription fictive/ });
@@ -49,6 +52,16 @@ module.exports = async function testStudents(page, base) {
   await studentForm.getByLabel('Nom', { exact: true }).fill('Inscription corrigée');
   await studentForm.getByRole('button', { name: 'Enregistrer la modification' }).click();
   await page.getByText('Étudiant modifié.', { exact: true }).waitFor();
+
+  const filters = page.locator('[data-filters]');
+  await filters.getByLabel('Rechercher').fill('edu-test-48');
+  await filters.getByLabel('Groupe', { exact: true }).fill('groupe demo');
+  await filters.getByLabel('Promotion', { exact: true }).fill('2026');
+  await filters.getByRole('button', { name: 'Filtrer' }).click();
+  const directory = page.getByRole('region', { name: 'Registre des étudiants' });
+  await directory.getByRole('cell', { name: 'EDU-TEST-48', exact: true }).waitFor();
+  await directory.getByRole('row', { name: /Import fictif/ }).waitFor({ state: 'detached' });
+  assert.equal(await directory.locator('tbody tr').count(), 1);
 
   const list = page.locator('[data-registration]');
   await list.getByLabel('Examen', { exact: true }).selectOption(String(exam.id));
@@ -75,6 +88,20 @@ module.exports = async function testStudents(page, base) {
   assert.equal(download.suggestedFilename(), 'presence-examen-' + exam.id + '.csv');
   assert.equal(await download.failure(), null);
   await page.getByRole('button', { name: 'Étudiants et inscriptions', exact: true }).click();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('row', { name: /Inscription corrigée/ }).getByRole('button', { name: 'Archiver' }).click();
+  await page.getByText('Étudiant archivé.', { exact: true }).waitFor();
+  await filters.getByLabel('État', { exact: true }).selectOption('archived');
+  await filters.getByRole('button', { name: 'Filtrer' }).click();
+  const archived = page.getByRole('row', { name: /Inscription corrigée/ });
+  await archived.getByRole('cell', { name: 'Archivé', exact: true }).waitFor();
+  assert.equal(await checkbox.isChecked(), true);
+  const allocations = (await (await page.request.get(base + '/api/state')).json()).assignments;
+  assert.equal(allocations.filter(entry => entry.session_id === exam.id).length, 1);
+  await archived.getByRole('button', { name: 'Restaurer' }).click();
+  await page.getByText('Étudiant restauré.', { exact: true }).waitFor();
+  await filters.getByLabel('État', { exact: true }).selectOption('active');
+  await filters.getByRole('button', { name: 'Filtrer' }).click();
   await checkbox.uncheck();
   await list.getByRole('button', { name: 'Enregistrer les inscriptions' }).click();
   await page.getByText('Inscriptions enregistrées.', { exact: true }).waitFor();

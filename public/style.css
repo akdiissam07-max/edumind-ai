@@ -48,3 +48,41 @@
   display: flex; align-items: center; gap: .55rem; padding: .4rem; font-size: .9rem;
 }
 .student-registration [data-choices] input { width: auto; margin: 0; }
+
+.student-table { overflow-x: auto; }
+.student-table table { min-width: 35rem; }
+.student-filters label { display: block; }
+.student-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+
+.exam-toolbar, .exam-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.exam-toolbar :is(input, select) { width: auto; margin: .25rem; }
+.exam-calendar form { max-width: 36rem; margin: 1rem 0; }
+.exam-calendar form label { display: block; }
+.exam-calendar time { white-space: nowrap; }
+
+.student-page > .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 800px) {
+  .student-page > .grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.seat-picker { display: block; margin-top: .35rem; padding: .3rem .4rem; font-size: .75rem; }
+@media (max-width: 800px) { .seatgrid { grid-template-columns: repeat(auto-fit, minmax(83px, 1fr)); } }
+
+.dashboard-stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: .8rem;
+}
+.dashboard-stats .card { margin: 0; padding: 1rem; }
+.dashboard-stats dt { font-size: .85rem; }
+.dashboard-stats dd { margin: .35rem 0 0; font-size: 1.7rem; font-weight: 700; }
+.dashboard-panels li { padding: .3rem 0; overflow-wrap: anywhere; }
+:focus-visible { outline: 3px solid #2279ff; outline-offset: 3px; }
+:root[data-theme="dark"] { color-scheme: dark; }
+[data-theme="dark"] body { background: #111a29; color: #e6edf7; }
+[data-theme="dark"] :is(.card, header, dialog) { background: #1b293e; border-color: #40506a; color: #e6edf7; }
+[data-theme="dark"] :is(label, th, p, header span) { color: #bbcfe9; }
+[data-theme="dark"] :is(input, select, fieldset, td, th) { border-color: #40506a; }
+[data-theme="dark"] :is(.account-secondary, .audit-secondary, .badge) { background: #263e62; color: #e6edf7; }
+[data-theme="dark"] .warning { background: #503624; color: #ffdda5; }
+[data-theme="dark"] .seat { background: #254636; color: #f2fff9; }
+[data-theme="dark"] .seat.empty { background: #25344b; color: #bdd0ec; }
+[data-theme="dark"] .attendance-export { color: #add0ff; }

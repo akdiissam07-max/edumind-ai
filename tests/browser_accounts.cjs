@@ -56,6 +56,9 @@ module.exports = async function testAccounts(page, browser, base, data) {
     assert.equal(await proctor.getByRole('button', { name: 'Journal d’audit' }).count(), 0);
     assert.equal(await proctor.getByRole('button', { name: 'Étudiants et inscriptions' }).count(), 0);
     assert.equal((await other.request.get(base + '/api/audit')).status(), 403);
+    await proctor.getByRole('button', { name: 'Tableau de bord', exact: true }).click();
+    await proctor.getByText('Données de vos examens affectés.').waitFor();
+    assert.equal(await proctor.getByText('Étudiants actifs', { exact: true }).count(), 0);
     await row.getByRole('button', { name: 'Révoquer les sessions' }).click();
     await editor.getByRole('button', { name: 'Révoquer les sessions' }).click();
     await page.getByText('Sessions révoquées.', { exact: true }).waitFor();

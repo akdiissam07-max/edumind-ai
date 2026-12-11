@@ -175,3 +175,9 @@ La recette Chrome `node tests/browser_mfa.cjs` utilise une base et des comptes f
 Le menu **Journal d’audit** est accessible aux super administrateurs, administrateurs et auditeurs. Il affiche les opérations métier du journal actif, de la plus récente à la plus ancienne. Chaque ligne indique son numéro, l’heure locale du navigateur, l’action, le compte et son rôle au moment de l’opération, la ressource et les détails disponibles.
 
 **Entrées plus anciennes** et **Entrées plus récentes** parcourent les pages de 30 entrées. **Actualiser** revient aux dernières opérations. Les archives chiffrées et le journal d’authentification suivent leurs procédures distinctes. La commande de recette Chrome indiquée pour l’administration vérifie également cet écran.
+
+## Historique des étudiants et des examens
+
+L’archivage conserve la fiche et ses liens historiques, tout en retirant l’étudiant des nouvelles inscriptions. La suppression d’une fiche liée est refusée. Les événements de création, modification, archivage, restauration et placement font référence aux identifiants. Les champs d’identité demeurent hors du journal métier. Les exports de présence contrôlent le périmètre du surveillant et neutralisent les préfixes usuels de formule CSV.
+
+Le matricule protège les imports qui partagent des lignes entre lots, y compris quand un fichier ajoute de nouveaux étudiants. Les imports anciens sans matricule restent compatibles. Les homonymes sans matricule demandent une vérification humaine.

@@ -75,11 +75,16 @@ classDiagram
  +String matiere
  +DateTime debut
  +DateTime fin
+ +String etat
  }
  class Etudiant {
  +int id
  +String nom
  +String prenom
+ +String matricule
+ +String groupe
+ +String promotion
+ +DateTime archiveLe
  }
  class Place {
  +int numero

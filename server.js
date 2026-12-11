@@ -13,6 +13,7 @@ const {PublicHttpError,classifyError,readJson}=require('./http-errors');
 const {createMlQuota,validateMlInput}=require('./ml-policy');
 const {attendanceCsv}=require('./attendance-csv');
 const {createStudentRegistry}=require('./student-registry');
+const {createExamOperations}=require('./exam-operations');
 const {parseStudentCsv}=require('./student-csv');
 const certFile=process.env.EXAMWATCH_TLS_CERT;
 const keyFile=process.env.EXAMWATCH_TLS_KEY;
@@ -90,6 +91,7 @@ db.exec(`
 }
 const auth = createAuth(db,Date.now,()=>readKey(dataDir));
 const audit = createBusinessAudit(db);
+const exams = createExamOperations(db);
 const registry = createStudentRegistry(db);
 db.exec(`CREATE TABLE IF NOT EXISTS auth_exam_assignments (
  session_id INTEGER NOT NULL REFERENCES sessions(id),
@@ -116,7 +118,7 @@ function visibleState(account) {
  return {
   rooms:db.prepare(`SELECT * FROM rooms WHERE id IN (SELECT room_id FROM sessions WHERE id IN (${examIds}))`).all(account.id),
   sessions:db.prepare(`SELECT * FROM sessions WHERE id IN (${examIds})`).all(account.id),
-  students:db.prepare(`SELECT * FROM students WHERE id IN (SELECT student_id FROM assignments WHERE session_id IN (${examIds}))`).all(account.id),
+  students:db.prepare(`SELECT id,first_name,last_name FROM students WHERE id IN (SELECT student_id FROM assignments WHERE session_id IN (${examIds}))`).all(account.id),
   assignments:db.prepare(`SELECT * FROM assignments WHERE session_id IN (${examIds})`).all(account.id),
   events:db.prepare(`SELECT * FROM events WHERE session_id IN (${examIds})`).all(account.id),
  };
@@ -181,6 +183,14 @@ async function handle(req,res){
  }
  if(route==='/api/audit'&&req.method==='GET')return send(res,200,audit.list(url.searchParams));
  if(route==='/api/state'&&req.method==='GET')return send(res,200,visibleState(account));
+ if(route==='/api/students'&&req.method==='GET')return send(res,200,registry.list(url.searchParams));
+ if(route==='/api/exams/supervisors'&&req.method==='GET'){
+  const accounts=db.prepare(`
+   SELECT a.id,a.username FROM auth_accounts a LEFT JOIN auth_account_state s ON s.account_id=a.id
+   WHERE a.role='proctor' AND COALESCE(s.enabled,1)=1 ORDER BY a.username,a.id
+  `).all();
+  return send(res,200,{accounts});
+ }
  if(route==='/api/exams/registrations'&&req.method==='GET'){
   const ids=url.searchParams.getAll('session_id');
   valid(ids.length===1 && /^[1-9]\d*$/.test(ids[0]),'Examen invalide');
@@ -258,8 +268,8 @@ async function handle(req,res){
   if(route==='/api/auth/assign'){
    valid(Number.isSafeInteger(b.session_id)&&Number.isSafeInteger(b.account_id),'Identifiants invalides');
    valid(db.prepare('SELECT 1 FROM sessions WHERE id=?').get(b.session_id),'Examen introuvable');
-   valid(db.prepare("SELECT 1 FROM auth_accounts WHERE id=? AND role='proctor'").get(b.account_id),'Surveillant introuvable');
    audit.record(account,'exam.assign_proctor',()=>{
+    exams.verifySupervisor(b.session_id,b.account_id);
     const assignment=db.prepare('INSERT OR IGNORE INTO auth_exam_assignments VALUES (?,?)').run(b.session_id,b.account_id);
     if(!assignment.changes)return null;
     auth.audit(account.id,'exam.assigned:'+b.session_id);
@@ -279,6 +289,7 @@ async function handle(req,res){
     if(!current || current.id!==account.id)return send(res,401,denied);
     if(!permits(current.role,req.method,route)||!hasExamScope(current,route,b))return send(res,403,forbidden);
     audit.record(current,'analysis.persist',()=>{
+     exams.assertEditable(b.session_id);
      const created = new Date().toISOString();
      const record = db.prepare(
       'INSERT INTO analyses(session_id,model,result,created) VALUES(?,?,?,?)'
@@ -312,8 +323,26 @@ async function handle(req,res){
    audit.record(account,'student.delete',()=>registry.remove(b.id));
    return send(res,200,{ok:true});
   }
+  if(route==='/api/students/archive'||route==='/api/students/restore'){
+   const archived=route==='/api/students/archive';
+   const entry=audit.record(account,archived?'student.archive':'student.restore',()=>registry.setArchived(b.id,archived));
+   return send(res,200,{changed:Boolean(entry)});
+  }
   if(route==='/api/exams/registrations'){
-   const entry=audit.record(account,'exam.registrations',()=>registry.saveRegistrations(b));
+   const entry=audit.record(account,'exam.registrations',()=>{
+    exams.assertEditable(b.session_id);
+    return registry.saveRegistrations(b);
+   });
+   return send(res,200,{changed:Boolean(entry)});
+  }
+  const examMutation = ({
+   '/api/exams/update':['exam.update', exams.update],
+   '/api/exams/transition':['exam.transition', exams.transition],
+   '/api/exams/seat':['exam.assign_seat', exams.seat],
+  })[route];
+  if(examMutation){
+   const [event,mutate]=examMutation;
+   const entry=audit.record(account,event,()=>mutate(b));
    return send(res,200,{changed:Boolean(entry)});
   }
   if(url.pathname==='/api/rooms'){
@@ -335,7 +364,7 @@ async function handle(req,res){
    valid(b.registration_mode===undefined||['all','selected'].includes(b.registration_mode),'Mode d’inscription invalide');
    const start=new Date(b.start).toISOString(),end=new Date(b.end).toISOString();
    audit.record(account,'exam.book',()=>{
-    valid(!db.prepare('SELECT id FROM sessions WHERE room_id=? AND start<? AND end>?').get(b.room_id,end,start),'Conflit : salle déjà réservée sur ce créneau');
+    valid(!exams.roomConflict(b.room_id,end,start),'Conflit : salle déjà réservée sur ce créneau');
     const row=db.prepare('INSERT INTO sessions(room_id,subject,start,end) VALUES(?,?,?,?)')
      .run(b.room_id,b.subject.slice(0,120),start,end);
     const id=Number(row.lastInsertRowid);
@@ -346,6 +375,7 @@ async function handle(req,res){
    audit.record(account,'exam.allocate',()=>{
     const exam=db.prepare('SELECT sessions.*,rooms.capacity FROM sessions JOIN rooms ON rooms.id=sessions.room_id WHERE sessions.id=?').get(b.session_id);
     valid(exam,'Session inexistante');
+    exams.assertEditable(exam.id);
     const students=registry.studentsForAllocation(exam);
     valid(students.length<=exam.capacity,`Capacité insuffisante : ${students.length} étudiants / ${exam.capacity} places`);
     db.prepare('DELETE FROM assignments WHERE session_id=?').run(exam.id);
@@ -356,6 +386,7 @@ async function handle(req,res){
   }else if(route==='/api/simulate'){
    audit.record(account,'event.simulate',()=>{
     valid(db.prepare('SELECT id FROM sessions WHERE id=?').get(b.session_id),'Choisissez une session');
+    exams.assertEditable(b.session_id);
     const row=db.prepare('INSERT INTO events(session_id,label,source,created) VALUES(?,?,?,?)')
      .run(b.session_id,'Téléphone visible — exemple','simulation',new Date().toISOString());
     return {id:Number(row.lastInsertRowid),sessionId:b.session_id};
@@ -371,7 +402,7 @@ async function handle(req,res){
   }else return send(res,404,{error:'Route inconnue'});
   return send(res,200,{ok:true});
  }
- const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js','/auth-ui.js':'auth-ui.js','/accounts-ui.js':'accounts-ui.js','/audit-ui.js':'audit-ui.js','/students-ui.js':'students-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
+ const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js','/auth-ui.js':'auth-ui.js','/accounts-ui.js':'accounts-ui.js','/audit-ui.js':'audit-ui.js','/students-ui.js':'students-ui.js','/exams-ui.js':'exams-ui.js','/dashboard-ui.js':'dashboard-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
  res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff'});res.end(fs.readFileSync(path.join(__dirname,'public',name)));
  }catch(error){
   const result=classifyError(error);

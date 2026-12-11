@@ -380,6 +380,48 @@ class BusinessApiTests(unittest.TestCase):
         self.opener = login(self.base, "import-auditor")
         self.assertEqual(self.request(route, {"csv": valid})[0], 403)
 
+    def test_exam_edit_lifecycle_and_manual_seats(self):
+        first = self.create_session()
+        second = self.create_session(room_id=2)
+        student, another = [row["id"] for row in self.state()["students"][:2]]
+        update = "/api/exams/update"
+        transition = "/api/exams/transition"
+        manual = "/api/exams/seat"
+        self.assertEqual(self.request(update, {"session_id": first, "subject": "Révisé"})[0], 200)
+        self.assertEqual(self.request(update, {"session_id": first, "room_id": 2})[0], 409)
+        self.assertEqual(self.request("/api/exams/registrations", {
+            "session_id": first, "mode": "selected", "student_ids": [student, another],
+        })[0], 200)
+        self.assertEqual(self.request(manual, {"session_id": first, "student_id": student, "seat": 3})[0], 200)
+        self.assertEqual(self.request(manual, {"session_id": first, "student_id": another, "seat": 3})[0], 409)
+        self.assertEqual(self.request(manual, {"session_id": first, "student_id": another, "seat": 31})[0], 400)
+        self.assertEqual(self.request(manual, {"session_id": second, "student_id": student, "seat": 1})[0], 409)
+        self.assertEqual(self.request(transition, {"session_id": first, "status": "completed"})[0], 409)
+        self.assertEqual(self.request(transition, {"session_id": first, "status": "in_progress"})[0], 200)
+        self.assertEqual(self.request(update, {"session_id": first, "subject": "Trop tard"})[0], 409)
+        self.assertEqual(self.request(transition, {"session_id": first, "status": "completed"})[0], 200)
+        self.assertEqual(self.request(manual, {"session_id": first, "student_id": student, "seat": 4})[0], 409)
+        state = self.state()
+        self.assertEqual(state["sessions"][0]["status"], "completed")
+        self.assertEqual(state["sessions"][0]["subject"], "Révisé")
+        self.assertEqual(state["assignments"][0]["seat"], 3)
+
+    def test_exam_supervisor_conflict_and_cancelled_room_availability(self):
+        first = self.create_session()
+        second = self.create_session(room_id=2)
+        status, proctor = self.request("/api/auth/accounts", {
+            "username": "calendar-proctor", "role": "proctor", "password": TEST_PASSWORD,
+        })
+        self.assertEqual(status, 201)
+        assignment = {"session_id": first, "account_id": proctor["id"]}
+        self.assertEqual(self.request("/api/auth/assign", assignment)[0], 200)
+        self.assertEqual(self.request("/api/auth/assign", {**assignment, "session_id": second})[0], 409)
+        self.assertEqual(self.request("/api/exams/transition", {"session_id": first, "status": "cancelled"})[0], 200)
+        self.assertEqual(self.request("/api/auth/assign", {**assignment, "session_id": second})[0], 200)
+        self.create_session()
+        entries = self.request("/api/audit")[1]["entries"]
+        self.assertIn("exam.transition", [entry["action"] for entry in entries])
+
     def test_students_and_exam_registrations(self):
         first = self.create_session()
         second = self.create_session(room_id=2)
