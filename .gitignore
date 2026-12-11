@@ -11,3 +11,10 @@ auth-mfa.key
 audit-archive.key
 *.eduaudit
 *-key.pem
+.venv-installed/
+install-config.json
+*.onnx
+*.webm
+*.mkv
+*.mov
+!tests/fixtures/vision-synthetic.webm
