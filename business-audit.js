@@ -6,6 +6,9 @@ const { initializeRetention } = require('./audit-retention');
 const resources = new Map([
   ['room.create', 'room'],
   ['room.delete', 'room'],
+  ['subject.create', 'subject'],
+  ['subject.update', 'subject'],
+  ['subject.archive', 'subject'],
   ['exam.book', 'exam'],
   ['exam.update', 'exam'],
   ['exam.transition', 'exam'],

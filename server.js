@@ -14,6 +14,7 @@ const {createMlQuota,validateMlInput}=require('./ml-policy');
 const {attendanceCsv}=require('./attendance-csv');
 const {createStudentRegistry}=require('./student-registry');
 const {createExamOperations}=require('./exam-operations');
+const {createSubjectCatalog}=require('./subject-catalog');
 const {parseStudentCsv}=require('./student-csv');
 const certFile=process.env.EXAMWATCH_TLS_CERT;
 const keyFile=process.env.EXAMWATCH_TLS_KEY;
@@ -91,7 +92,8 @@ db.exec(`
 }
 const auth = createAuth(db,Date.now,()=>readKey(dataDir));
 const audit = createBusinessAudit(db);
-const exams = createExamOperations(db);
+const subjects = createSubjectCatalog(db);
+const exams = createExamOperations(db, subjects.use);
 const registry = createStudentRegistry(db);
 db.exec(`CREATE TABLE IF NOT EXISTS auth_exam_assignments (
  session_id INTEGER NOT NULL REFERENCES sessions(id),
@@ -182,6 +184,7 @@ async function handle(req,res){
   return send(res,200,{accounts,next_after:more?accounts.at(-1).id:null});
  }
  if(route==='/api/audit'&&req.method==='GET')return send(res,200,audit.list(url.searchParams));
+ if(route==='/api/subjects'&&req.method==='GET')return send(res,200,{subjects:subjects.list(url.searchParams)});
  if(route==='/api/state'&&req.method==='GET')return send(res,200,visibleState(account));
  if(route==='/api/students'&&req.method==='GET')return send(res,200,registry.list(url.searchParams));
  if(route==='/api/exams/supervisors'&&req.method==='GET'){
@@ -305,6 +308,14 @@ async function handle(req,res){
    }
    return send(res,200,result);
   }
+  if(route==='/api/subjects'){
+   return send(res,201,audit.record(account,'subject.create',()=>subjects.create(b)));
+  }
+  if(route==='/api/subjects/update'||route==='/api/subjects/archive'){
+   const operation=route.endsWith('/update')?'update':'archive';
+   const row=audit.record(account,'subject.'+operation,()=>subjects[operation](b));
+   return send(res,200,{changed:Boolean(row)});
+  }
   if(route==='/api/students'){
    return send(res,201,audit.record(account,'student.create',()=>registry.create(b)));
   }
@@ -359,14 +370,15 @@ async function handle(req,res){
     return row ? {id:row.id} : null;
    });
   }else if(url.pathname==='/api/sessions'){
-   valid(db.prepare('SELECT id FROM rooms WHERE id=?').get(b.room_id),'Salle inexistante');valid(typeof b.subject==='string'&&b.subject.trim(),'Matière requise');
+   valid(db.prepare('SELECT id FROM rooms WHERE id=?').get(b.room_id),'Salle inexistante');
    valid(Number.isFinite(Date.parse(b.start))&&Number.isFinite(Date.parse(b.end))&&Date.parse(b.end)>Date.parse(b.start),'Créneau invalide');
    valid(b.registration_mode===undefined||['all','selected'].includes(b.registration_mode),'Mode d’inscription invalide');
    const start=new Date(b.start).toISOString(),end=new Date(b.end).toISOString();
    audit.record(account,'exam.book',()=>{
     valid(!exams.roomConflict(b.room_id,end,start),'Conflit : salle déjà réservée sur ce créneau');
-    const row=db.prepare('INSERT INTO sessions(room_id,subject,start,end) VALUES(?,?,?,?)')
-     .run(b.room_id,b.subject.slice(0,120),start,end);
+    const subject=subjects.use(b.subject_id,b.subject);
+    const row=db.prepare('INSERT INTO sessions(room_id,subject,subject_id,start,end) VALUES(?,?,?,?,?)')
+     .run(b.room_id,subject.subject,subject.subject_id,start,end);
     const id=Number(row.lastInsertRowid);
     if(b.registration_mode==='selected')registry.initializeList(id);
     return {id};
@@ -402,7 +414,7 @@ async function handle(req,res){
   }else return send(res,404,{error:'Route inconnue'});
   return send(res,200,{ok:true});
  }
- const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js','/auth-ui.js':'auth-ui.js','/accounts-ui.js':'accounts-ui.js','/audit-ui.js':'audit-ui.js','/students-ui.js':'students-ui.js','/exams-ui.js':'exams-ui.js','/dashboard-ui.js':'dashboard-ui.js','/vision-ui.js':'vision-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
+ const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js','/auth-ui.js':'auth-ui.js','/accounts-ui.js':'accounts-ui.js','/audit-ui.js':'audit-ui.js','/students-ui.js':'students-ui.js','/subjects-ui.js':'subjects-ui.js','/exams-ui.js':'exams-ui.js','/dashboard-ui.js':'dashboard-ui.js','/vision-ui.js':'vision-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
  res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff'});res.end(fs.readFileSync(path.join(__dirname,'public',name)));
  }catch(error){
   const result=classifyError(error);

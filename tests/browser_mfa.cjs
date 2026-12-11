@@ -110,6 +110,7 @@ async function run() {
     await dark.click();
     await page.setViewportSize({ width: 1280, height: 720 });
     console.log('PASS Chrome : tableau de bord, indicateur réel, thème persistant et écran étroit.');
+    await require('./browser_subjects.cjs')(page, base);
     await require('./browser_accounts.cjs')(page, browser, base, data);
     await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click();
     await page.getByRole('heading', { name: 'Connexion à EduMind AI' }).waitFor();

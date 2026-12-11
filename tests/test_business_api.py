@@ -97,6 +97,29 @@ class BusinessApiTests(unittest.TestCase):
         except urllib.error.HTTPError as error:
             return error.code, json.load(error)
 
+    def test_catalog_links_exam_and_preserves_historical_label(self):
+        status, subject = self.request("/api/subjects", {"name": "Analyse"})
+        self.assertEqual(status, 201)
+        subject_id = subject["id"]
+        room_id = self.state()["rooms"][0]["id"]
+        booking = {"room_id": room_id, "subject_id": subject_id,
+                   "start": "2035-02-01T10:00:00Z", "end": "2035-02-01T12:00:00Z"}
+        self.assertEqual(self.request("/api/sessions", booking)[0], 200)
+        exam = next(row for row in self.state()["sessions"] if row["subject"] == "Analyse")
+        self.assertEqual(exam["subject_id"], subject_id)
+        self.assertEqual(self.request("/api/subjects/update", {"id": subject_id, "name": "Analyse avancée"})[0], 200)
+        self.assertEqual(self.request("/api/subjects/archive", {"id": subject_id})[0], 200)
+        self.assertEqual(self.request("/api/subjects")[1]["subjects"], [])
+        self.assertEqual(self.request("/api/exams/update", {
+            "session_id": exam["id"], "subject_id": subject_id, "end": "2035-02-01T13:00:00Z",
+        })[0], 200)
+        self.assertEqual(next(row for row in self.state()["sessions"] if row["id"] == exam["id"])["subject"], "Analyse")
+        booking.update({"start": "2035-02-02T10:00:00Z", "end": "2035-02-02T12:00:00Z"})
+        self.assertEqual(self.request("/api/sessions", booking)[0], 409)
+        status, journal = self.request("/api/audit?resource_type=subject")
+        self.assertEqual(status, 200)
+        self.assertIn("subject.archive", json.dumps(journal))
+
     def state(self):
         status, result = self.request("/api/state")
         self.assertEqual(status, 200)

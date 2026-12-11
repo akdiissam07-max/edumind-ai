@@ -58,6 +58,7 @@ const examPanel = (() => {
         <h2></h2>
         <p data-exam-meta></p>
         <form data-exam-edit hidden>
+          <label data-subject-catalog hidden>Catalogue pour cet examen<select name="subject_id" disabled></select></label>
           <label>Matière<input name="subject" required maxlength="120"></label>
           <label>Salle<select name="room_id" required></select></label>
           <label>Début<input type="datetime-local" name="start" required></label>
@@ -134,6 +135,7 @@ const examPanel = (() => {
       control.replaceChildren();
       if (!manager) return;
       edit.elements.subject.value = exam.subject;
+      if (!edit.hidden) subjectPanel.fill(edit, exam).catch(error => { if (token === requestNumber) feedback.textContent = error.message; });
       edit.elements.room_id.replaceChildren(...data.rooms.map(room => new Option(room.name, room.id)));
       edit.elements.room_id.value = exam.room_id;
       edit.elements.start.value = localDateTime(new Date(exam.start));
@@ -192,8 +194,15 @@ const examPanel = (() => {
     edit.onsubmit = event => {
       event.preventDefault();
       const b = Object.fromEntries(new FormData(edit));
-      mutate('exams/update', { ...b, room_id: +b.room_id, start: new Date(b.start).toISOString(),
-        end: new Date(b.end).toISOString() }, 'Examen modifié.');
+      const exam = data.sessions.find(item => item.id === selectedId);
+      const values = { room_id: +b.room_id, start: new Date(b.start).toISOString(),
+        end: new Date(b.end).toISOString() };
+      if (b.subject_id !== undefined) {
+        const subjectId = b.subject_id ? Number(b.subject_id) : null;
+        if (subjectId !== exam.subject_id) values.subject_id = subjectId;
+      }
+      if (!b.subject_id && b.subject !== undefined && b.subject !== exam.subject) values.subject = b.subject;
+      mutate('exams/update', values, 'Examen modifié.');
     };
     seat.onsubmit = event => {
       event.preventDefault();

@@ -1,5 +1,7 @@
 # État du projet EduMind AI
 
+Le 11 décembre, le catalogue matières a passé 43 tests API et le parcours Chrome de réservation et d’archivage. La migration préserve les anciens libellés et le journal enregistre les actions du catalogue.
+
 Audit local sur la base du commit d3a360b. Le port 3100 était occupé par un processus Node déjà actif. Les vérifications ont utilisé des instances de test dédiées. Aucun fichier de la base utilisateur n'a été modifié.
 
 | Domaine | État observé | Critère restant |

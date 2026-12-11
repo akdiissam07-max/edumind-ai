@@ -1,5 +1,7 @@
 # Reprise du développement
 
+Le catalogue SQLite expose les matières actives aux formulaires et conserve le libellé historique de chaque examen. Le test HTTP couvre migration, association et archivage côté serveur. Le test Chrome couvre la gestion et la réservation.
+
 Le projet demeure dans le dossier historique ExamWatch. Le commit SQLite doit contenir exclusivement server.js et tests/test_business_api.py. La documentation de reprise est un lot séparé.
 
 Les modifications locales du benchmark dans ml/benchmark_oep.py, docs/oep-full-benchmark.md et docs/oep-full-subset-results.json sont à préserver. Le fichier non suivi nommé import sqlite3 est laissé intact et hors des commits.

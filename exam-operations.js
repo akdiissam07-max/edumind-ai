@@ -38,7 +38,7 @@ function initializeStatus(db) {
   }
 }
 
-function createExamOperations(db) {
+function createExamOperations(db, resolveSubject) {
   initializeStatus(db);
 
   function getExam(sessionId) {
@@ -112,17 +112,17 @@ function createExamOperations(db) {
       throw new PublicHttpError(409, 'Seul un examen programmé peut être modifié.');
     }
     const nextRoom = Object.hasOwn(body, 'room_id') ? body.room_id : exam.room_id;
-    const nextSubject = Object.hasOwn(body, 'subject') ? body.subject : exam.subject;
+    const changesBinding = Object.hasOwn(body, 'subject_id') && body.subject_id !== exam.subject_id;
+    const editsFreeText = !body.subject_id && Object.hasOwn(body, 'subject');
+    const { subject, subject_id } = changesBinding || editsFreeText
+      ? resolveSubject(body.subject_id, Object.hasOwn(body, 'subject') ? body.subject : exam.subject)
+      : exam;
     const start = Object.hasOwn(body, 'start') ? validatedDate(body.start) : exam.start;
     const end = Object.hasOwn(body, 'end') ? validatedDate(body.end) : exam.end;
     if (start >= end) throw new PublicHttpError(400, 'Créneau invalide.');
-    if (typeof nextSubject !== 'string' || !nextSubject.trim() || nextSubject.length > 120) {
-      throw new PublicHttpError(400, 'La matière doit contenir de 1 à 120 caractères.');
-    }
-    const subject = nextSubject.trim();
     const datesChanged = start !== exam.start || end !== exam.end;
     const roomChanged = nextRoom !== exam.room_id;
-    if (!roomChanged && !datesChanged && subject === exam.subject) return null;
+    if (!roomChanged && !datesChanged && subject === exam.subject && subject_id === exam.subject_id) return null;
     const capacity = roomCapacity(nextRoom);
     if ((roomChanged || datesChanged) && roomConflict(nextRoom, end, start, exam.id)) {
       throw new PublicHttpError(409, 'La salle est déjà réservée sur ce créneau.');
@@ -138,8 +138,8 @@ function createExamOperations(db) {
         throw new PublicHttpError(409, 'Un surveillant est déjà affecté à un autre examen sur ce créneau.');
       }
     }
-    db.prepare('UPDATE sessions SET room_id=?,subject=?,start=?,end=? WHERE id=?')
-      .run(nextRoom, subject, start, end, exam.id);
+    db.prepare('UPDATE sessions SET room_id=?,subject=?,subject_id=?,start=?,end=? WHERE id=?')
+      .run(nextRoom, subject, subject_id, start, end, exam.id);
     return { id: exam.id, sessionId: exam.id };
   }
 
