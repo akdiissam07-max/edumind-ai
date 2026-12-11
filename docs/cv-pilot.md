@@ -19,6 +19,22 @@ Le mode facultatif ONNX utilise les options --runtime onnxruntime --device auto 
 
 Dans **Observations vidéo**, charger la vidéo et le rapport JSON correspondant pour afficher les zones, les heures et les scores du détecteur. Les fichiers restent dans le navigateur. Cette visionneuse est distincte du journal métier. La revue humaine à partir de cette visionneuse demeure une consultation locale.
 
+## Capture et revue dans ExamWatch
+
+Utiliser les chemins absolus vers l’environnement de vision séparé et l’artefact NanoDet vérifié. Sur une machine sans GPU, le profil OpenCV peut utiliser le mode CPU par défaut.
+
+```powershell
+$env:EXAMWATCH_CV_PYTHON = (Resolve-Path work/cv-gpu-env/Scripts/python.exe).Path
+$env:EXAMWATCH_CV_MODEL = (Resolve-Path work/cv-models/nanodet-2022nov.onnx).Path
+$env:EXAMWATCH_CV_RUNTIME = 'onnxruntime'
+$env:EXAMWATCH_CV_DEVICE = 'auto'
+.\start.ps1
+```
+
+Dans **Analyse vidéo locale**, choisir un examen puis activer la webcam ou ouvrir un fichier. La webcam demande l'autorisation du navigateur et fonctionne sans audio. L'analyse échantillonne jusqu'à trois images par lot, environ toutes les 650 ms lorsqu'un lot est en cours de capture. Elle attend ensuite le résultat avant de reprendre. L'affichage juxtapose l'aperçu et la dernière image analysée avec ses boîtes. Les identifiants de suivi sont temporaires et propres à chaque lot. Les observations en base contiennent classe, temps, coordonnées, score et revue humaine. Les lots PNG transitent vers le serveur local et restent en mémoire le temps du traitement.
+
+L’arrêt annule le lot en file ou en cours et libère la webcam. Le serveur limite la file à quatre lots, un lot par compte, un processus d’analyse à la fois et 45 secondes par processus. La requête HTTP est limitée à 2,5 Mo, l'image à un mégapixel côté worker et les calculs CPU à deux threads. Le paramètre ONNX limite à 1 Gio l’arène mémoire CUDA du fournisseur. En mode automatique, le résultat indique le repli CPU s’il a lieu. Les observations déjà enregistrées restent disponibles pour revue.
+
 ## Preuves obtenues
 
 - OpenCV sur CPU, version 5.1.0 et deux threads. AVI synthétique à 12 FPS de 320 × 240, 20 images échantillonnées après trois inférences d’échauffement. Médiane 26,33 ms, p95 27,35 ms et débit de bout en bout 36,70 échantillons/s. Aucune observation retenue sur cette scène géométrique.

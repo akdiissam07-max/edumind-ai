@@ -1,5 +1,7 @@
 # État du projet EduMind AI
 
+La chaîne vidéo locale utilise NanoDet dans une file bornée et conserve les observations sans images. Chrome couvre la webcam synthétique, l’arrêt et une revue SQLite. Les requêtes HTTP réelles ont réussi sur CPU, CUDA et CPU de secours après masquage de CUDA.
+
 Le 11 décembre, le catalogue matières a passé 43 tests API et le parcours Chrome de réservation et d’archivage. La migration préserve les anciens libellés et le journal enregistre les actions du catalogue.
 
 Audit local sur la base du commit d3a360b. Le port 3100 était occupé par un processus Node déjà actif. Les vérifications ont utilisé des instances de test dédiées. Aucun fichier de la base utilisateur n'a été modifié.

@@ -42,7 +42,7 @@ async function authenticate() {
       if (account.role === 'superadmin') sources.push('/accounts-ui.js');
       if (['superadmin', 'admin', 'auditor'].includes(account.role)) sources.push('/audit-ui.js');
       if (canManageStudents(account.role)) sources.push('/students-ui.js', '/subjects-ui.js');
-      if (['superadmin', 'admin', 'proctor'].includes(account.role)) sources.push('/vision-ui.js');
+      if (['superadmin', 'admin', 'proctor'].includes(account.role)) sources.push('/vision-ui.js', '/live-vision-ui.js');
       sources.push('/exams-ui.js', '/dashboard-ui.js', '/app.js', '/ml-ui.js');
       for (const source of sources) {
         await new Promise((resolve, reject) => {
@@ -59,6 +59,7 @@ async function authenticate() {
         if (source === '/exams-ui.js') examPanel.configure();
         if (source === '/dashboard-ui.js') dashboardPanel.configure();
         if (source === '/vision-ui.js') visionPanel.configure();
+        if (source === '/live-vision-ui.js') liveVisionPanel.configure();
       }
       return;
     }

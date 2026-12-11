@@ -51,7 +51,8 @@ async function run() {
       if (!ready) await new Promise(resolve => setTimeout(resolve, 100));
     }
     assert.equal(ready, true);
-    browser = await chromium.launch({ executablePath: process.env.EXAMWATCH_CHROME });
+    browser = await chromium.launch({ executablePath: process.env.EXAMWATCH_CHROME,
+      args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
     const context = await browser.newContext();
     const page = await context.newPage();
     const errors = [];
@@ -94,6 +95,7 @@ async function run() {
     await require('./browser_students.cjs')(page, base);
     await require('./browser_exams.cjs')(page, base);
     await require('./browser_vision.cjs')(page);
+    await require('./browser_live_vision.cjs')(page, base, data);
     await page.getByRole('button', { name: 'Tableau de bord', exact: true }).click();
     const dashboard = page.locator('.dashboard');
     const completed = dashboard.locator('dl > div').filter({ hasText: 'Examens terminés' });

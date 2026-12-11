@@ -15,6 +15,9 @@ const {attendanceCsv}=require('./attendance-csv');
 const {createStudentRegistry}=require('./student-registry');
 const {createExamOperations}=require('./exam-operations');
 const {createSubjectCatalog}=require('./subject-catalog');
+const {createCvQueue}=require('./cv-queue');
+const {createCvBridge}=require('./cv-bridge');
+const {createCvReview,validateCapture}=require('./cv-review');
 const {parseStudentCsv}=require('./student-csv');
 const certFile=process.env.EXAMWATCH_TLS_CERT;
 const keyFile=process.env.EXAMWATCH_TLS_KEY;
@@ -94,6 +97,9 @@ const auth = createAuth(db,Date.now,()=>readKey(dataDir));
 const audit = createBusinessAudit(db);
 const subjects = createSubjectCatalog(db);
 const exams = createExamOperations(db, subjects.use);
+const cvReview = createCvReview(db);
+const cvBridge = createCvBridge();
+const cvQueue = createCvQueue(cvBridge.run);
 const registry = createStudentRegistry(db);
 db.exec(`CREATE TABLE IF NOT EXISTS auth_exam_assignments (
  session_id INTEGER NOT NULL REFERENCES sessions(id),
@@ -138,6 +144,11 @@ function hasExamScope(account, pathname, body) {
 
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
 const valid=(condition,message)=>{if(!condition)throw new PublicHttpError(400,message);};
+function cvJob(account, id) {
+ const job=cvQueue.get(account.id,id);
+ if(!job || !hasExamScope(account,'/api/cv/jobs',job))throw new PublicHttpError(404,'Lot vidéo introuvable.');
+ return job;
+}
 const sessionCookie=(token,maxAge)=>cookie(token,maxAge,Boolean(tls));
 function reserveMl(res,account,op) {
  const retry=mlQuota.take(account.id,op);
@@ -184,6 +195,13 @@ async function handle(req,res){
   return send(res,200,{accounts,next_after:more?accounts.at(-1).id:null});
  }
  if(route==='/api/audit'&&req.method==='GET')return send(res,200,audit.list(url.searchParams));
+ if(route==='/api/cv/status'&&req.method==='GET')return send(res,200,{configured:cvBridge.configured()});
+ if(route==='/api/cv/jobs'&&req.method==='GET')return send(res,200,cvJob(account,url.searchParams.get('id')));
+ if(route==='/api/cv/observations'&&req.method==='GET'){
+  const session_id=Number(url.searchParams.get('session_id'));
+  if(!hasExamScope(account,route,{session_id}))return send(res,403,forbidden);
+  return send(res,200,cvReview.list(session_id,url.searchParams.get('before')));
+ }
  if(route==='/api/subjects'&&req.method==='GET')return send(res,200,{subjects:subjects.list(url.searchParams)});
  if(route==='/api/state'&&req.method==='GET')return send(res,200,visibleState(account));
  if(route==='/api/students'&&req.method==='GET')return send(res,200,registry.list(url.searchParams));
@@ -222,6 +240,7 @@ async function handle(req,res){
   if (!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')) return send(res,415,{error:'JSON requis'});
   const maxBody = ({
    '/api/ml/predict': 8000000,
+   '/api/cv/jobs': 2500000,
    '/api/ml/sample': 2800000,
    '/api/students/import': 800000,
   })[route] ?? 32000;
@@ -280,7 +299,36 @@ async function handle(req,res){
    });
    return send(res,200,{ok:true});
   }
+  if(route==='/api/cv/cancel'){
+   cvJob(account,b.id);
+   return send(res,200,cvQueue.cancel(account.id,b.id));
+  }
   if(!hasExamScope(account,route,b))return send(res,403,forbidden);
+  if(route==='/api/cv/jobs'){
+   validateCapture(b);
+   exams.assertEditable(b.session_id);
+   if(!cvBridge.configured())throw new PublicHttpError(503,'Configurez le détecteur vidéo local avant de lancer une capture.');
+   const {session_id,capture_id,frames}=b;
+   const timestamps=frames.map(frame=>frame.time);
+   // Keep only the session cookie for the final permission check, never a frame or request stream.
+   const sessionRequest={headers:{cookie:req.headers.cookie}};
+   const owner=account.id;
+   const job=cvQueue.add(owner,session_id,frames,(batch,result)=>{
+    const current=auth.current(sessionRequest);
+    if(!current||current.id!==owner||!permits(current.role,'POST',route)||!hasExamScope(current,route,{session_id})){
+     throw new PublicHttpError(403,'L’accès à cet examen a changé.');
+    }
+    const entry=audit.record(current,'cv.persist',()=>{
+     exams.assertEditable(session_id);
+     return cvReview.persist({session_id,capture_id,batch,timestamps,result});
+    });
+    return entry?.ids ?? [];
+   });
+   return send(res,202,job);
+  }
+  if(route==='/api/cv/review'){
+   return send(res,200,audit.record(account,'cv.review',()=>cvReview.review(account.id,b)));
+  }
   if(url.pathname.startsWith('/api/ml/')){
    const op=url.pathname.split('/').pop();valid(['sample','train','predict'].includes(op),'Route ML inconnue');
    if(op==='predict')valid(db.prepare('SELECT id FROM sessions WHERE id=?').get(b.session_id),'Session inexistante');
@@ -414,7 +462,7 @@ async function handle(req,res){
   }else return send(res,404,{error:'Route inconnue'});
   return send(res,200,{ok:true});
  }
- const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js','/auth-ui.js':'auth-ui.js','/accounts-ui.js':'accounts-ui.js','/audit-ui.js':'audit-ui.js','/students-ui.js':'students-ui.js','/subjects-ui.js':'subjects-ui.js','/exams-ui.js':'exams-ui.js','/dashboard-ui.js':'dashboard-ui.js','/vision-ui.js':'vision-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
+ const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js','/auth-ui.js':'auth-ui.js','/accounts-ui.js':'accounts-ui.js','/audit-ui.js':'audit-ui.js','/students-ui.js':'students-ui.js','/subjects-ui.js':'subjects-ui.js','/exams-ui.js':'exams-ui.js','/dashboard-ui.js':'dashboard-ui.js','/vision-ui.js':'vision-ui.js','/live-vision-ui.js':'live-vision-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
  res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff'});res.end(fs.readFileSync(path.join(__dirname,'public',name)));
  }catch(error){
   const result=classifyError(error);

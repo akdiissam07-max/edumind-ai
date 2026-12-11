@@ -25,6 +25,8 @@ const resources = new Map([
   ['event.simulate', 'event'],
   ['event.review', 'event'],
   ['analysis.persist', 'analysis'],
+  ['cv.persist', 'cv_observation'],
+  ['cv.review', 'cv_observation'],
 ]);
 const decisions = ['Écartée', 'À examiner'];
 

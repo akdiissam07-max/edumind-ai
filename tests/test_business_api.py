@@ -120,6 +120,79 @@ class BusinessApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("subject.archive", json.dumps(journal))
 
+    def test_cv_review_is_scoped_and_audited(self):
+        session = self.create_session()
+        other = self.create_session(room_id=2)
+        with closing(sqlite3.connect(Path(self.directory.name) / "examwatch.sqlite")) as connection:
+            with connection:
+                observation = connection.execute("""
+                    INSERT INTO cv_observations(session_id,capture_id,batch_id,track_id,label,start,end,
+                                                samples,confidence,box,recorded_at)
+                    VALUES(?, 'fixture', 'fixture', 1, 'phone', 0, 1, 2, .8, '[0,0,1,1]', '2030-01-01')
+                    RETURNING id
+                """, (session,)).fetchone()[0]
+        status, proctor = self.request("/api/auth/accounts", {
+            "username": "cv-proctor", "role": "proctor", "password": TEST_PASSWORD,
+        })
+        self.assertEqual(status, 201)
+        self.assertEqual(self.request("/api/auth/assign", {
+            "session_id": session, "account_id": proctor["id"],
+        })[0], 200)
+        admin = self.opener
+        self.opener = login(self.base, "cv-proctor")
+        self.assertEqual(self.request("/api/subjects")[0], 403)
+        self.assertEqual(self.request(f"/api/cv/observations?session_id={other}")[0], 403)
+        self.assertEqual(self.request("/api/cv/jobs?id=unknown")[0], 404)
+        supplied = {"session_id": session, "observation_id": observation,
+                    "status": "Écartée", "comment": "Objet autorisé pendant cet examen"}
+        self.assertEqual(self.request("/api/cv/review", {**supplied, "session_id": other})[0], 403)
+        self.assertEqual(self.request("/api/cv/review", {**supplied, "status": "Sanction"})[0], 400)
+        self.assertEqual(self.request("/api/cv/review", supplied)[0], 200)
+        response = self.request(f"/api/cv/observations?session_id={session}")[1]
+        self.assertEqual(response["observations"][0]["status"], "Écartée")
+        self.assertEqual(response["observations"][0]["last_comment"], supplied["comment"])
+        self.opener = admin
+        status, journal = self.request("/api/audit?resource_type=cv_observation")
+        self.assertEqual(status, 200)
+        self.assertIn("cv.review", json.dumps(journal))
+        self.assertNotIn(supplied["comment"], json.dumps(journal))
+
+    def test_configured_cv_worker_analyzes_png_through_http(self):
+        if not os.environ.get("EXAMWATCH_CV_MODEL") or not os.environ.get("EXAMWATCH_CV_PYTHON"):
+            self.skipTest("Modèle CV et Python de vision isolé requis pour la recette locale.")
+        import base64
+        import struct
+        import uuid
+        import zlib
+
+        def chunk(tag, data):
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+        width, height = 160, 120
+        raw = (bytes(1) + bytes([150, 100, 45]) * width) * height
+        png = bytes([137, 80, 78, 71, 13, 10, 26, 10]) + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        png += chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+        image = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+        session = self.create_session()
+        capture = {"session_id": session, "capture_id": str(uuid.uuid4()),
+                   "frames": [{"time": 0, "image": image}, {"time": 1, "image": image}]}
+        self.assertEqual(self.request("/api/cv/status")[1], {"configured": True})
+        status, job = self.request("/api/cv/jobs", capture)
+        self.assertEqual(status, 202)
+        for _ in range(150):
+            _, job = self.request("/api/cv/jobs?id=" + job["id"])
+            if job["status"] in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(.1)
+        self.assertEqual(job["status"], "completed", job)
+        self.assertEqual(job["result"]["sample_count"], 2)
+        expected = os.environ.get("EXAMWATCH_CV_EXPECTED", os.environ.get("EXAMWATCH_CV_DEVICE", "cpu"))
+        if expected != "auto":
+            self.assertEqual(job["result"]["configured_target"], expected)
+        if os.environ.get("EXAMWATCH_CV_EXPECTED") == "cpu":
+            self.assertTrue(job["result"]["fallback_reason"])
+        self.assertNotIn("data:image", json.dumps(job))
+
     def state(self):
         status, result = self.request("/api/state")
         self.assertEqual(status, 200)
