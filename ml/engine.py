@@ -7,7 +7,6 @@ import hashlib
 import io
 import json
 import os
-from pathlib import Path
 import sys
 import time
 import uuid
@@ -23,10 +22,9 @@ from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
 from cnn import CNN
 
-ROOT = Path(__file__).resolve().parents[1]
-DATA = Path(os.environ.get('EXAMWATCH_ML_DATA', ROOT / 'data' / 'ml'))
-LABELS = ['normal', 'telephone_visible', 'regard_lateral']
-MODELS = ['knn', 'svm', 'arbre', 'cnn']
+from lab_status import LABELS, MODELS, data_directory, read_manifest, read_status
+
+DATA = data_directory()
 
 
 MAX_ANNOTATIONS = 1500
@@ -55,16 +53,11 @@ def features(images):
 
 
 def manifest():
-    file = DATA / 'samples.json'
-    return json.loads(file.read_text('utf8')) if file.exists() else []
+    return read_manifest(DATA)
 
 
 def status():
-    rows = manifest()
-    counts = {split: {label: sum(r['split'] == split and r['label'] == label for r in rows) for label in LABELS} for split in ('train', 'validation', 'test')}
-    p = DATA / 'active.json'
-    active = json.loads(p.read_text('utf8')) if p.exists() else None
-    return {'ready': bool(active), 'models': MODELS if active else [], 'counts': counts, 'report': active, 'labels': LABELS}
+    return read_status(DATA)
 
 
 def add_sample(b):

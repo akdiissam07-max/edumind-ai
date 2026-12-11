@@ -121,3 +121,5 @@ Installer les exigences depuis ml/requirements.txt dans le venv de l’applicati
 Exécuter cv_video.py avec l’artefact NanoDet vérifié et une vidéo autorisée. Importer ensuite le JSON et la vidéo dans Observations vidéo. Aucun média n’est envoyé au serveur. Le profil GPU optionnel est isolé de l’environnement de travail et la sonde cv_runtime_probe.py vérifie la présence de nœuds exécutés sur CUDA avant d’annoncer une mesure GPU.
 
 Les étapes, limites et preuves figurent dans cv-pilot.md, gpu-environment.md et finalisation-matrice.md. Le corpus de validation externe, les flux caméra et l’orchestration de tâches partagée restent à réaliser.
+
+La route GET /api/ml/status lance ml/lab_status.py sans site-packages. L’annotation, l’entraînement et la prédiction continuent d’utiliser ml/engine.py. Le contrat de métadonnées est partagé et vérifié dans tests/test_lab_status.py.

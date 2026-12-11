@@ -18,7 +18,8 @@ async function run(body){
  if(!Object.hasOwn(deadline,body.op))throw new PublicHttpError(400,'Opération ML inconnue');
  busy=true;
  try{return await new Promise((resolve,reject)=>{
-  const child=spawn(pythonPath(),[path.join(root,'ml','engine.py')],{
+  const worker=body.op==='status' ? ['-S',path.join(root,'ml','lab_status.py')] : [path.join(root,'ml','engine.py')];
+  const child=spawn(pythonPath(),worker,{
    cwd:root,windowsHide:true,
    env:{...process.env,PYTHONUTF8:'1',OMP_NUM_THREADS:'2',OPENBLAS_NUM_THREADS:'2'},
   });

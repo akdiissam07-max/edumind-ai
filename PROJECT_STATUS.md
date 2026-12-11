@@ -168,3 +168,5 @@ ONNX Runtime GPU fonctionne dans le venv autorisé. Le profil de 60 inférences 
 54 tests Python, 12 tests Node, 11 contrôles HTTP/ML, 2 tests du pipeline et le parcours Chrome complet réussissent localement. La mesure Node sur les modules des tests unitaires donne 79,78 % des lignes et 69,51 % des branches. La mesure combinée des lignes et branches des quatre modules Python CV/ML chargés par les tests ciblés donne 71 %. Ces mesures ne couvrent pas l’application entière.
 
 Une archive Windows avec installateur PowerShell est produite à partir de Git. La première recette a démarré une version extraite avec un dossier SQLite temporaire externe. Le [guide Windows](docs/windows-installation.md) décrit le démarrage, le premier compte, la restauration et le rollback.
+
+La vérification depuis une installation neuve a conduit à séparer la lecture des métadonnées ML des bibliothèques d’entraînement. Le premier état du laboratoire fonctionne avec la bibliothèque standard de Python, même lorsqu’aucun modèle n’est prêt.
