@@ -314,7 +314,7 @@ async function handle(req,res){
   }else return send(res,404,{error:'Route inconnue'});
   return send(res,200,{ok:true});
  }
- const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js','/auth-ui.js':'auth-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
+ const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js','/auth-ui.js':'auth-ui.js','/accounts-ui.js':'accounts-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
  res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff'});res.end(fs.readFileSync(path.join(__dirname,'public',name)));
  }catch(error){
   const result=classifyError(error);

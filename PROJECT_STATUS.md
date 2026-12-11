@@ -108,3 +108,9 @@ Vérification du lot : 37 tests Python, 9 tests Node et le parcours Chrome réus
 Les commits 0ae2fb2, 54cec63 et 85ada99 sont sur main distant. Le lot local ajoute le traitement des erreurs internes avec identifiant, des quotas SQLite et des plafonds de travail ML, HTTPS en boucle locale et un contrôle des ACL Windows. Les commandes de configuration et les limites figurent dans docs/security.md.
 
 Vérifications sur données temporaires ou synthétiques : 12 tests Node, 38 tests Python, 11 contrôles HTTP/ML, 2 tests du pipeline et 3 contrôles ACL Windows. Le test HTTPS fait confiance à un certificat généré pour le scénario. Les permissions des fichiers de déploiement restent à vérifier dans leur environnement cible.
+
+## Administration des comptes
+
+Le durcissement HTTP, ML, TLS et NTFS (01fcf69) est publié sur main. Le nouveau lot ajoute la rubrique **Administration des comptes** réservée au super administrateur. La liste signale l'état MFA. La création, la modification de rôle ou d'état et la révocation utilisent l'API existante.
+
+La recette Chrome utilise une base temporaire. Elle couvre la création, le refus d'accès d'un surveillant, la révocation, le changement de rôle, la désactivation, la réactivation, le refus de modifier le dernier super administrateur et la pagination sur un écran de 390 px. Les 12 tests Node et les 38 tests Python passent également.

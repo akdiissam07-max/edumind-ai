@@ -159,3 +159,13 @@ Depuis PowerShell, exécuter le contrôle sur le volume NTFS qui héberge les do
 ```
 
 Le contrôle lit les ACL et les propriétaires. Il signale les chemins absents ou redirigés et les autorisations accordées à d'autres identités que le compte de service, SYSTEM et les administrateurs locaux. Il renvoie 1 si un chemin échoue. Vérifier chaque fichier sensible, les éventuelles règles explicites pouvant différer de celles du dossier. La recette `tests/test-windows-acl.ps1` utilise des fichiers temporaires.
+
+## Administration des comptes
+
+Avec un compte super administrateur et son code MFA, ouvrir **Administration des comptes** dans le menu. La liste affiche l'identifiant, le rôle, l'état actif et l'état d'inscription MFA. Les boutons de pagination parcourent les comptes par groupes de 100 au maximum.
+
+**Créer un compte** demande un identifiant, un rôle et un mot de passe initial d'au moins 14 caractères. Un compte administrateur ou super administrateur doit ensuite être inscrit au MFA par l'opérateur local avec `node auth-admin.js --enroll-mfa nom`. L'indicateur **Inscrit** signifie qu'un enrôlement est enregistré.
+
+**Modifier** permet de changer le rôle ou l'état. Tout changement effectif révoque les sessions du compte. **Révoquer les sessions** force une nouvelle connexion sans modifier ses droits. En cas d'action sur sa propre session, le super administrateur est ramené à la connexion. Le serveur préserve le dernier super administrateur actif inscrit au MFA.
+
+La recette Chrome `node tests/browser_mfa.cjs` utilise une base et des comptes fictifs. Fournir Chrome via `EXAMWATCH_CHROME` et, si nécessaire, le chemin absolu vers le module Playwright Core via `EXAMWATCH_PLAYWRIGHT`.

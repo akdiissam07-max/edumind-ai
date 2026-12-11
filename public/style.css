@@ -4,3 +4,33 @@
 #login { max-width: 30rem; margin: 10vh auto 1rem; }
 #login label { display: block; margin: 1rem 0; }
 #login input { display: block; width: 100%; }
+
+#sidebar { overflow-y: auto; }
+#sidebar small { position: static; display: block; }
+.account-toolbar, .account-pagination, .account-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+.account-toolbar { justify-content: space-between; }
+.account-toolbar h1 { margin: 0; }
+.account-table { overflow-x: auto; padding: .5rem 1rem; }
+.account-table table { min-width: 42rem; }
+.account-table th[scope="row"] { color: inherit; }
+.account-row-actions button { margin: .15rem .35rem .15rem 0; }
+.account-secondary { background: #e8f0ff; color: #23436e; }
+.account-pagination { justify-content: flex-end; }
+.account-admin dialog {
+  width: min(30rem, calc(100% - 2rem));
+  border: 1px solid #d7dfeb;
+  border-radius: 14px;
+  padding: 1.5rem;
+  color: inherit;
+}
+.account-admin dialog::backdrop { background: rgb(16 32 57 / 65%); }
+.account-admin dialog label { display: block; }
+.account-admin .account-check { display: flex; align-items: center; gap: .5rem; }
+.account-check input { width: auto; margin: 0; }
+.account-error { color: #a52033; }
+.account-dialog-actions { justify-content: flex-end; }

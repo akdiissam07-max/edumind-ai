@@ -34,7 +34,10 @@ async function authenticate() {
         }
       };
       document.querySelector('#sidebar nav').append(logout, revoke);
-      for (const source of ['/app.js', '/ml-ui.js']) {
+      const account = await response.json();
+      const sources = account.role === 'superadmin'
+        ? ['/accounts-ui.js', '/app.js', '/ml-ui.js'] : ['/app.js', '/ml-ui.js'];
+      for (const source of sources) {
         await new Promise((resolve, reject) => {
           const script = document.createElement('script');
           script.src = source;
@@ -42,6 +45,7 @@ async function authenticate() {
           script.onerror = reject;
           document.body.append(script);
         });
+        if (source === '/accounts-ui.js') accountAdmin.configure(account);
       }
       return;
     }

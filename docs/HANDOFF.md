@@ -69,3 +69,9 @@ Régression finale du lot 54cec63 : les 9 contrôles HTTP/ML et les 2 tests du p
 Les commits 0ae2fb2, 54cec63 et 85ada99 ont été publiés ensemble. HEAD distant vérifié à 85ada99ed087babcc1941a9e9f26994a77d6fed9. Le lot suivant ajoute http-errors.js, ml-policy.js, le démarrage HTTPS et le contrôle check-windows-acl.ps1. Le guide security.md décrit les limites, les variables TLS et le contrôle en lecture des ACL.
 
 Recette Windows : 12 tests Node, 38 tests Python dont HTTPS, 11 contrôles HTTP/ML dont le quota, 2 tests pipeline et 3 contrôles ACL. Les tests ont utilisé des bases et certificats temporaires et des images synthétiques. La publication de ce lot nécessite une autorisation. Vérifier les ACL des répertoires et des fichiers sensibles avec l'identité utilisée lors de l'installation cible.
+
+## Administration des comptes
+
+01fcf69 est publié sur main et vérifié sur GitHub. Le lot local ajoute public/accounts-ui.js et tests/browser_accounts.cjs, appelé par la recette Chrome MFA. Charger le module d'administration uniquement pour le super administrateur. La validation des rôles et la révocation restent côté serveur. Le premier compte et l'enrôlement MFA continuent d'utiliser auth-admin.js.
+
+Recette Chrome sur base temporaire et comptes fictifs. Vérifier la navigation des rôles, l'ouverture des dialogues au clavier, les mutations et la pagination. Commande et configuration dans docs/security.md. La publication du nouveau lot nécessite une autorisation.
