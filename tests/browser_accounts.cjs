@@ -54,6 +54,7 @@ module.exports = async function testAccounts(page, browser, base, data) {
     assert.equal(await proctor.getByRole('button', { name: 'Administration des comptes' }).count(), 0);
     assert.equal((await other.request.get(base + '/api/auth/accounts')).status(), 403);
     assert.equal(await proctor.getByRole('button', { name: 'Journal d’audit' }).count(), 0);
+    assert.equal(await proctor.getByRole('button', { name: 'Étudiants et inscriptions' }).count(), 0);
     assert.equal((await other.request.get(base + '/api/audit')).status(), 403);
     await row.getByRole('button', { name: 'Révoquer les sessions' }).click();
     await editor.getByRole('button', { name: 'Révoquer les sessions' }).click();

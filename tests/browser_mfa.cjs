@@ -91,6 +91,7 @@ async function run() {
     const fresh = totp(seed, freshStep);
     assert.equal(await submit(fresh), 200);
     await require('./browser_audit.cjs')(page, base);
+    await require('./browser_students.cjs')(page, base);
     await require('./browser_accounts.cjs')(page, browser, base, data);
     await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click();
     await page.getByRole('heading', { name: 'Connexion à EduMind AI' }).waitFor();

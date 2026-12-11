@@ -76,3 +76,9 @@ Documentation établie à partir du README, du journal Git et du rapport de benc
 Dans **Étudiants & places**, choisir une session puis utiliser **Télécharger la liste de présence**. Après l’affectation, l’export CSV contient les étudiants rangés par place, leur nom, leur prénom et une colonne Présence à renseigner. Le fichier est encodé en UTF-8 avec un séparateur point-virgule.
 
 Les comptes de gestion peuvent exporter les listes. Un surveillant peut exporter celles des examens qui lui sont affectés. Le fichier contient des noms et prénoms. Il est destiné aux personnes chargées de l’examen.
+
+## Gérer les étudiants et les inscriptions
+
+Le menu **Étudiants et inscriptions** est disponible pour les super administrateurs, administrateurs et gestionnaires des examens. Ajoutez ou corrigez les fiches du registre, puis choisissez un examen et enregistrez sa liste d’inscrits. Une fiche liée à un examen ou à une place peut être supprimée après retrait des liens concernés.
+
+Les nouvelles réservations de l’interface commencent avec une liste personnalisée vide. Les examens existants sans liste personnalisée conservent le mode Tous les étudiants. Pour placer les inscrits, ouvrir **Étudiants & places**, choisir l’examen et cliquer sur **Affecter les places**. Le CSV de présence reflète les places effectivement attribuées.

@@ -126,3 +126,11 @@ La recette Chrome couvre le journal vide, la lecture après création, la décis
 L’export de présence de l’archive edumind-ai.zip a été adapté au schéma et à l’interface d’ExamWatch. Le bouton de téléchargement dans **Étudiants & places** produit un CSV par examen, trié par place. L’export utilise les noms et prénoms présents dans SQLite. La colonne Présence est laissée vide pour le pointage.
 
 Le test HTTP vérifie le format, le tri, les caractères spéciaux, le cas sans affectation et les droits par rôle et par examen. Le scénario Chrome vérifie le téléchargement depuis la page métier sur une instance temporaire.
+
+## Registre des étudiants et inscriptions par examen
+
+Les commits 38c0efd et 8734e88 sont publiés sur main. Le lot suivant adapte la séparation entre fiche étudiante, inscription et place du ZIP à ExamWatch. La liste explicite appartient à un examen et peut être vide. Les réservations existantes sans liste poursuivent le fonctionnement historique. Une nouvelle réservation web démarre avec une liste vide.
+
+Le registre permet de créer, modifier et supprimer une fiche libre. Les mutations sont auditées par identifiant. Les listes empêchent les doublons, les inscriptions explicites sur deux créneaux qui se chevauchent et le dépassement de la capacité. L’affectation vérifie aussi les conflits pour le mode Tous les étudiants. Une désinscription retire sa place dans la même transaction. Le plan et l’export CSV utilisent les places des inscrits.
+
+Validation du lot : 41 tests Python, 12 tests Node, 11 contrôles HTTP/ML et 2 tests du pipeline réussis. Chrome vérifie la gestion des fiches, l’inscription, le blocage de la suppression d’une fiche liée, la désinscription, l’affectation, le téléchargement du CSV et l’affichage à 390 px.

@@ -1,5 +1,7 @@
 'use strict';
 
+const canManageStudents = role => ['superadmin', 'admin', 'exam_manager'].includes(role);
+
 async function authenticate() {
   const login = document.getElementById('login');
   const form = document.getElementById('login-form');
@@ -39,6 +41,7 @@ async function authenticate() {
       const sources = [];
       if (account.role === 'superadmin') sources.push('/accounts-ui.js');
       if (['superadmin', 'admin', 'auditor'].includes(account.role)) sources.push('/audit-ui.js');
+      if (canManageStudents(account.role)) sources.push('/students-ui.js');
       sources.push('/app.js', '/ml-ui.js');
       for (const source of sources) {
         await new Promise((resolve, reject) => {
@@ -50,6 +53,7 @@ async function authenticate() {
         });
         if (source === '/accounts-ui.js') accountAdmin.configure(account);
         if (source === '/audit-ui.js') auditPanel.configure();
+        if (source === '/students-ui.js') studentPanel.configure();
       }
       return;
     }

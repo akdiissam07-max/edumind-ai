@@ -87,3 +87,9 @@ Recette Chrome locale réussie sur données temporaires. Le lot reste en attente
 Le routeur d’affectation du projet FastAPI dans edumind-ai.zip sert de référence fonctionnelle. ExamWatch implémente l’adaptation par GET /api/attendance.csv?session_id=… et via le lien de l’écran des places. Les rôles de gestion ont accès à cette route. Pour un surveillant, le serveur vérifie l’affectation à l’examen avant de lire les noms. La réponse inclut Cache-Control: no-store.
 
 Les tests test_business_api.py et browser_audit.cjs couvrent l’export sur données fictives. L’archive reste une application distincte. La publication du lot nécessite une autorisation.
+
+## Registre étudiants et inscriptions
+
+8734e88 est le dernier commit publié. Le lot local ajoute student-registry.js et public/students-ui.js. La présence d’une ligne exam_registration_lists signifie que l’examen utilise une liste explicite, y compris si exam_registrations ne contient aucun étudiant. L’absence de ligne conserve l’affectation historique de tous les étudiants du registre. Les réservations de l’interface demandent une liste explicite. L’ancienne API reste compatible si le paramètre registration_mode est omis.
+
+La journalisation et les mutations sont transactionnelles. Les noms restent dans SQLite et ne sont pas écrits dans l’audit métier. Les tests métier et Chrome utilisent des données fictives. La publication du lot local nécessite une autorisation.

@@ -339,6 +339,79 @@ class BusinessApiTests(unittest.TestCase):
         self.assertEqual(self.request("/api/auth/logout", {})[0], 200)
         self.assertEqual(self.request("/api/state")[0], 401)
 
+    def test_students_and_exam_registrations(self):
+        first = self.create_session()
+        second = self.create_session(room_id=2)
+        route = f"/api/exams/registrations?session_id={first}"
+        self.assertEqual(self.request(route), (200, {"mode": "all", "student_ids": []}))
+        status, student = self.request("/api/students", {
+            "first_name": " Lina ", "last_name": "Fixture",
+        })
+        self.assertEqual(status, 201, student)
+        student_id = student["id"]
+        self.assertEqual(student["first_name"], "Lina")
+        self.assertEqual(self.request("/api/students/update", {
+            "id": student_id, "first_name": "Lina", "last_name": "Modifiée",
+        })[0], 200)
+        self.assertEqual(self.request("/api/allocate", {"session_id": first})[0], 200)
+        save = "/api/exams/registrations"
+        roster = {"session_id": first, "mode": "selected", "student_ids": [student_id]}
+        self.assertEqual(self.request(save, roster)[0], 200)
+        self.assertEqual(self.request(route)[1], {"mode": "selected", "student_ids": [student_id]})
+        self.assertEqual(self.request(save, {**roster, "student_ids": [student_id, 99999]})[0], 400)
+        self.assertEqual(self.request(route)[1]["student_ids"], [student_id])
+        self.assertEqual(self.request(save, {**roster, "student_ids": [student_id, student_id]})[0], 400)
+        self.assertEqual(self.request("/api/allocate", {"session_id": first})[0], 200)
+        self.assertEqual(self.state()["assignments"], [{"session_id": first, "student_id": student_id, "seat": 1}])
+        with self.opener.open(self.base + f"/api/attendance.csv?session_id={first}", timeout=5) as response:
+            self.assertEqual(len(list(csv.DictReader(io.StringIO(response.read().decode("utf-8-sig")), delimiter=";"))), 1)
+        self.assertEqual(self.request("/api/students/delete", {"id": student_id})[0], 409)
+        self.assertEqual(self.request(f"/api/exams/registrations?session_id={second}")[1]["mode"], "all")
+        self.assertEqual(self.request(save, {**roster, "student_ids": []})[0], 200)
+        self.assertEqual(self.request("/api/allocate", {"session_id": first})[0], 200)
+        self.assertEqual(self.state()["assignments"], [])
+        self.assertEqual(self.request("/api/students/delete", {"id": student_id})[0], 200)
+        self.assertEqual(self.request("/api/students/delete", {"id": student_id})[0], 404)
+        entries = self.request("/api/audit")[1]["entries"]
+        self.assertIn("exam.registrations", [entry["action"] for entry in entries])
+        self.assertNotIn("Modifiée", json.dumps(entries, ensure_ascii=False))
+        self.assertEqual(self.request("/api/auth/accounts", {
+            "username": "registration-proctor", "role": "proctor", "password": TEST_PASSWORD,
+        })[0], 201)
+        self.opener = login(self.base, "registration-proctor")
+        self.assertEqual(self.request(route)[0], 403)
+        self.assertEqual(self.request("/api/students", {"first_name": "A", "last_name": "B"})[0], 403)
+
+    def test_registration_capacity_and_overlapping_exams_are_atomic(self):
+        first = self.create_session()
+        second = self.create_session(room_id=2)
+        status, _ = self.request("/api/sessions", {
+            "room_id": 1, "subject": "Examen contigu", "registration_mode": "selected",
+            "start": "2026-12-20T10:00:00Z", "end": "2026-12-20T12:00:00Z",
+        })
+        self.assertEqual(status, 200)
+        state = self.state()
+        third = state["sessions"][-1]["id"]
+        students = [entry["id"] for entry in state["students"]]
+        route = "/api/exams/registrations"
+        self.assertEqual(self.request(f"{route}?session_id={third}")[1], {"mode": "selected", "student_ids": []})
+
+        def register(session, ids):
+            return self.request(route, {"session_id": session, "mode": "selected", "student_ids": ids})[0]
+
+        self.assertEqual(register(first, students[:1]), 200)
+        self.assertEqual(register(second, students[-1:]), 200)
+        self.assertEqual(self.request("/api/allocate", {"session_id": second})[0], 200)
+        previous = self.state()["assignments"]
+        self.assertEqual(register(second, students[:1]), 409)
+        self.assertEqual(register(second, students), 409)
+        self.assertEqual(self.state()["assignments"], previous)
+        self.assertEqual(self.request(f"{route}?session_id={second}")[1]["student_ids"], students[-1:])
+        self.assertEqual(register(third, students[:1]), 200)
+        dynamic = self.create_session(room_id=3)
+        self.assertEqual(self.request("/api/allocate", {"session_id": dynamic})[0], 409)
+        self.assertEqual(self.state()["assignments"], previous)
+
     def test_attendance_csv_only_contains_the_selected_exam(self):
         first = self.create_session()
         second = self.create_session(room_id=2)

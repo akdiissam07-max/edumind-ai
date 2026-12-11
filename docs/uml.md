@@ -79,12 +79,14 @@ classDiagram
  class Etudiant {
  +int id
  +String nom
- +String matricule
+ +String prenom
  }
  class Place {
  +int numero
  }
  class Affectation
+ class ListeInscriptions
+ class Inscription
  class Camera {
  +String nom
  }
@@ -125,6 +127,9 @@ classDiagram
  Salle "1" -- "0..*" Examen
  Salle "1" *-- "1..*" Place
  Salle "1" -- "0..*" Camera
+ Examen "1" -- "0..1" ListeInscriptions
+ ListeInscriptions "1" -- "0..*" Inscription
+ Etudiant "1" -- "0..*" Inscription
  Examen "1" -- "0..*" Affectation
  Etudiant "1" -- "0..*" Affectation
  Place "1" -- "0..*" Affectation

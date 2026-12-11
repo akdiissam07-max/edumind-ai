@@ -38,3 +38,13 @@
 .account-dialog-actions { justify-content: flex-end; }
 
 .attendance-export { display: inline-block; margin: .75rem; color: #23436e; }
+
+.student-list { overflow-x: auto; }
+.student-list td button { margin: .15rem .25rem .15rem 0; }
+.student-registration { align-self: start; }
+.student-registration fieldset { border: 1px solid #d7dfeb; border-radius: 8px; }
+.student-registration [data-choices] { max-height: 22rem; overflow-y: auto; }
+.student-registration [data-choices] label {
+  display: flex; align-items: center; gap: .55rem; padding: .4rem; font-size: .9rem;
+}
+.student-registration [data-choices] input { width: auto; margin: 0; }

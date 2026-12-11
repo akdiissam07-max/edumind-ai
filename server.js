@@ -12,6 +12,7 @@ const {createLoginLimiter}=require('./login-limiter');
 const {PublicHttpError,classifyError,readJson}=require('./http-errors');
 const {createMlQuota,validateMlInput}=require('./ml-policy');
 const {attendanceCsv}=require('./attendance-csv');
+const {createStudentRegistry}=require('./student-registry');
 const certFile=process.env.EXAMWATCH_TLS_CERT;
 const keyFile=process.env.EXAMWATCH_TLS_KEY;
 if (Boolean(certFile)!==Boolean(keyFile) ||
@@ -88,6 +89,7 @@ db.exec(`
 }
 const auth = createAuth(db,Date.now,()=>readKey(dataDir));
 const audit = createBusinessAudit(db);
+const registry = createStudentRegistry(db);
 db.exec(`CREATE TABLE IF NOT EXISTS auth_exam_assignments (
  session_id INTEGER NOT NULL REFERENCES sessions(id),
  account_id INTEGER NOT NULL REFERENCES auth_accounts(id),
@@ -178,6 +180,11 @@ async function handle(req,res){
  }
  if(route==='/api/audit'&&req.method==='GET')return send(res,200,audit.list(url.searchParams));
  if(route==='/api/state'&&req.method==='GET')return send(res,200,visibleState(account));
+ if(route==='/api/exams/registrations'&&req.method==='GET'){
+  const ids=url.searchParams.getAll('session_id');
+  valid(ids.length===1 && /^[1-9]\d*$/.test(ids[0]),'Examen invalide');
+  return send(res,200,registry.getRegistrations(Number(ids[0])));
+ }
  if(route==='/api/attendance.csv'&&req.method==='GET'){
   const ids=url.searchParams.getAll('session_id');
   const sessionId=Number(ids[0]);
@@ -282,6 +289,21 @@ async function handle(req,res){
    }
    return send(res,200,result);
   }
+  if(route==='/api/students'){
+   return send(res,201,audit.record(account,'student.create',()=>registry.create(b)));
+  }
+  if(route==='/api/students/update'){
+   const entry=audit.record(account,'student.update',()=>registry.update(b));
+   return send(res,200,{changed:Boolean(entry)});
+  }
+  if(route==='/api/students/delete'){
+   audit.record(account,'student.delete',()=>registry.remove(b.id));
+   return send(res,200,{ok:true});
+  }
+  if(route==='/api/exams/registrations'){
+   const entry=audit.record(account,'exam.registrations',()=>registry.saveRegistrations(b));
+   return send(res,200,{changed:Boolean(entry)});
+  }
   if(url.pathname==='/api/rooms'){
    valid(typeof b.name==='string'&&b.name.trim().length>0&&b.name.length<100,'Nom de salle requis');valid(Number.isInteger(b.capacity)&&b.capacity>0&&b.capacity<=1000,'Capacité : 1 à 1000');
    audit.record(account,'room.create',()=>{
@@ -298,18 +320,21 @@ async function handle(req,res){
   }else if(url.pathname==='/api/sessions'){
    valid(db.prepare('SELECT id FROM rooms WHERE id=?').get(b.room_id),'Salle inexistante');valid(typeof b.subject==='string'&&b.subject.trim(),'Matière requise');
    valid(Number.isFinite(Date.parse(b.start))&&Number.isFinite(Date.parse(b.end))&&Date.parse(b.end)>Date.parse(b.start),'Créneau invalide');
+   valid(b.registration_mode===undefined||['all','selected'].includes(b.registration_mode),'Mode d’inscription invalide');
    const start=new Date(b.start).toISOString(),end=new Date(b.end).toISOString();
    audit.record(account,'exam.book',()=>{
     valid(!db.prepare('SELECT id FROM sessions WHERE room_id=? AND start<? AND end>?').get(b.room_id,end,start),'Conflit : salle déjà réservée sur ce créneau');
     const row=db.prepare('INSERT INTO sessions(room_id,subject,start,end) VALUES(?,?,?,?)')
      .run(b.room_id,b.subject.slice(0,120),start,end);
-    return {id:Number(row.lastInsertRowid)};
+    const id=Number(row.lastInsertRowid);
+    if(b.registration_mode==='selected')registry.initializeList(id);
+    return {id};
    });
   }else if(route==='/api/allocate'){
    audit.record(account,'exam.allocate',()=>{
     const exam=db.prepare('SELECT sessions.*,rooms.capacity FROM sessions JOIN rooms ON rooms.id=sessions.room_id WHERE sessions.id=?').get(b.session_id);
     valid(exam,'Session inexistante');
-    const students=db.prepare('SELECT id FROM students ORDER BY last_name,first_name,id').all();
+    const students=registry.studentsForAllocation(exam);
     valid(students.length<=exam.capacity,`Capacité insuffisante : ${students.length} étudiants / ${exam.capacity} places`);
     db.prepare('DELETE FROM assignments WHERE session_id=?').run(exam.id);
     const insert=db.prepare('INSERT INTO assignments VALUES(?,?,?)');
@@ -334,7 +359,7 @@ async function handle(req,res){
   }else return send(res,404,{error:'Route inconnue'});
   return send(res,200,{ok:true});
  }
- const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js','/auth-ui.js':'auth-ui.js','/accounts-ui.js':'accounts-ui.js','/audit-ui.js':'audit-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
+ const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/ml-ui.js':'ml-ui.js','/auth-ui.js':'auth-ui.js','/accounts-ui.js':'accounts-ui.js','/audit-ui.js':'audit-ui.js','/students-ui.js':'students-ui.js'};const name=files[url.pathname];if(!name)return send(res,404,{error:'Introuvable'});
  res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff'});res.end(fs.readFileSync(path.join(__dirname,'public',name)));
  }catch(error){
   const result=classifyError(error);

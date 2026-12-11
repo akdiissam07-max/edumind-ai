@@ -6,13 +6,17 @@ const auditPanel = (() => {
     ['room.delete', 'Suppression de salle'],
     ['exam.book', 'Réservation d’examen'],
     ['exam.allocate', 'Affectation des étudiants'],
+    ['exam.registrations', 'Modification des inscriptions'],
+    ['student.create', 'Création d’un étudiant'],
+    ['student.update', 'Modification d’un étudiant'],
+    ['student.delete', 'Suppression d’un étudiant'],
     ['exam.assign_proctor', 'Affectation d’un surveillant'],
     ['event.simulate', 'Simulation d’une alerte'],
     ['event.review', 'Revue d’une alerte'],
     ['analysis.persist', 'Enregistrement d’une analyse ML'],
   ]);
   const resources = new Map([
-    ['room', 'Salle'], ['exam', 'Examen'], ['event', 'Alerte'], ['analysis', 'Analyse'],
+    ['room', 'Salle'], ['exam', 'Examen'], ['event', 'Alerte'], ['analysis', 'Analyse'], ['student', 'Étudiant'],
   ]);
   const roles = new Map([
     ['superadmin', 'Super administrateur'], ['admin', 'Administrateur'],
