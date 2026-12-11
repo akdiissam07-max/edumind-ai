@@ -5,3 +5,8 @@
 - Import CSV et intégration continue publiés dans e577c62.
 - Correction du code de sortie ACL Windows publiée dans 4a38449. GitHub Actions a réussi sur Ubuntu 24.04 et Windows Server 2022.
 - Finalisation locale du registre, des inscriptions, du calendrier, des états, de l’affectation et du tableau de bord. Nouveaux parcours vérifiés dans Chrome.
+
+- Mise à niveau locale de Pillow vers la branche 13 validée dans un environnement isolé.
+- NanoDet local avec registre épinglé, suivi temporaire, visionneuse et sonde d’exécution CPU/CUDA. Recettes synthétiques et résultats matériels documentés.
+
+- Installateur Windows PowerShell avec dépendances isolées, répertoire de données externe et procédure de rollback.

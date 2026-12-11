@@ -115,3 +115,9 @@ Recettes locales dans tests/test_student_registry.py, tests/test_business_api.py
 ## Mise à jour isolée des dépendances d’images
 
 Installer les exigences depuis ml/requirements.txt dans le venv de l’application. Pillow 13.0.0 a été validé dans work/pillow-13 via PYTHONPATH, sans modification du Python courant. Le dossier temporaire n’est pas nécessaire aux installations neuves.
+
+## Vision expérimentale et profil matériel
+
+Exécuter cv_video.py avec l’artefact NanoDet vérifié et une vidéo autorisée. Importer ensuite le JSON et la vidéo dans Observations vidéo. Aucun média n’est envoyé au serveur. Le profil GPU optionnel est isolé de l’environnement de travail et la sonde cv_runtime_probe.py vérifie la présence de nœuds exécutés sur CUDA avant d’annoncer une mesure GPU.
+
+Les étapes, limites et preuves figurent dans cv-pilot.md, gpu-environment.md et finalisation-matrice.md. Le corpus de validation externe, les flux caméra et l’orchestration de tâches partagée restent à réaliser.

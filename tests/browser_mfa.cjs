@@ -93,6 +93,7 @@ async function run() {
     await require('./browser_audit.cjs')(page, base);
     await require('./browser_students.cjs')(page, base);
     await require('./browser_exams.cjs')(page, base);
+    await require('./browser_vision.cjs')(page);
     await page.getByRole('button', { name: 'Tableau de bord', exact: true }).click();
     const dashboard = page.locator('.dashboard');
     const completed = dashboard.locator('dl > div').filter({ hasText: 'Examens terminés' });

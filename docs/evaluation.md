@@ -23,3 +23,7 @@ python ml/benchmark_oep.py "chemin/vers/OEP database" docs/oep-full-results.json
 ```
 
 Ne pas publier les vidéos ou annotations personnelles. Vérifier les droits d'utilisation du corpus.
+
+## Analyse récente des erreurs et mesures système
+
+Les six fausses alertes CNN du benchmark complet apparaissent sur un seul des trois sujets de test. La documentation des options CV donne le détail par vidéo et le protocole à appliquer à un corpus indépendant et licite. Le pilote NanoDet a été chronométré sur entrée synthétique avec exécution CUDA attestée par profil. Le débit d’inférence de cette sonde ne sont pas comparées au rappel OEP. [Protocole et limites par modèle](cv-options.md) · [Mesures de la sonde](gpu-environment.md)

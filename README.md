@@ -118,3 +118,11 @@ Pour utiliser Chrome déjà installé, définir EXAMWATCH_CHROME avec le chemin 
 **Archiver** masque un étudiant des nouvelles inscriptions et conserve ses places et inscriptions existantes. **Restaurer** le rend de nouveau disponible. La suppression définitive reste protégée lorsque des liens existent.
 
 Dans **Calendrier des examens**, choisissez une vue Jour, Semaine ou Mois. Ouvrez un examen pour modifier sa salle, sa matière ou son horaire tant qu’il est programmé. Les gestionnaires peuvent démarrer, terminer ou annuler l’examen selon son état, attribuer une place manuellement et affecter un surveillant. Une place libre du plan ouvre le même formulaire. Le **Tableau de bord** présente les données autorisées pour le rôle actif. Le bouton **Mode sombre** conserve le réglage de ce navigateur.
+
+## Distribution Windows
+
+Suivre le [guide d’installation et de rollback](docs/windows-installation.md) pour préparer une version séparée du dossier de données.
+
+## Vision expérimentale
+
+Le [pilote Computer Vision](docs/cv-pilot.md) produit un rapport local NanoDet à afficher dans **Observations vidéo**. Le [profil GPU](docs/gpu-environment.md) documente le fournisseur CUDA effectivement utilisé.

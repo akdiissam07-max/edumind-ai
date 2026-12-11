@@ -156,3 +156,15 @@ Les 50 tests Python métier et sécurité, les 12 tests Node et la recette Chrom
 ## Dépendance Pillow
 
 Le minimum Pillow est 13.0.0 après vérification des avis OSV. Les 11 contrôles HTTP/ML et les 2 tests du pipeline passent avec Pillow 13 isolé. Le programme Python installé sur la machine conserve son environnement de travail historique.
+
+## Pilote Computer Vision et GPU
+
+NanoDet est disponible en CLI local, avec modèle vérifié par SHA-256, bornes de vidéo, suivi anonyme et rapport transférable à la visionneuse web. La recette Chrome vérifie le décodage du WebM synthétique et la superposition d’une zone. La CI ordinaire exécute les tests synthétiques sans poids ni GPU.
+
+ONNX Runtime GPU fonctionne dans le venv autorisé. Le profil de 60 inférences de référence mesure 14,14 ms de médiane CPU et 7,33 ms CUDA, avec des sorties concordantes. La VRAM globale revient au niveau initial après le processus. [Mesures et conditions](docs/gpu-environment.md) · [Exigences, preuves et travaux restants](docs/finalisation-matrice.md)
+
+### Tests et couverture
+
+54 tests Python, 12 tests Node, 11 contrôles HTTP/ML, 2 tests du pipeline et le parcours Chrome complet réussissent localement. La mesure Node sur les modules des tests unitaires donne 79,78 % des lignes et 69,51 % des branches. La mesure combinée des lignes et branches des quatre modules Python CV/ML chargés par les tests ciblés donne 71 %. Ces mesures ne couvrent pas l’application entière.
+
+Une archive Windows avec installateur PowerShell est produite à partir de Git. La première recette a démarré une version extraite avec un dossier SQLite temporaire externe. Le [guide Windows](docs/windows-installation.md) décrit le démarrage, le premier compte, la restauration et le rollback.

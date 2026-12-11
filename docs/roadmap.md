@@ -15,3 +15,7 @@ Prototype local, sans authentification ni flux caméra direct. Les noms des cam�
 7. Étudier les flux directs et la détection automatique uniquement après validation des exigences de sécurité et de confidentialité.
 
 Aucune sanction automatique. Toute alerte doit rester contestable et vérifiable. Avant un déploiement réel, vérifier les obligations juridiques et institutionnelles applicables.
+
+## Lot local du 11 décembre 2026
+
+Les jalons actuellement vérifiés et les travaux restants sont détaillés dans [la matrice de finalisation](finalisation-matrice.md). La qualité sur des examens indépendants, les tâches CV asynchrones et les flux caméra restent des lots séparés. Le jeu de tests ordinaire n’utilise aucune connexion caméra.

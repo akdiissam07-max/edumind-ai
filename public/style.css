@@ -86,3 +86,7 @@
 [data-theme="dark"] .seat { background: #254636; color: #f2fff9; }
 [data-theme="dark"] .seat.empty { background: #25344b; color: #bdd0ec; }
 [data-theme="dark"] .attendance-export { color: #add0ff; }
+
+.vision-player { position: relative; }
+.vision-player video { display: block; }
+.vision-player canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
