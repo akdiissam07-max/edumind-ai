@@ -135,3 +135,5 @@ Exécuter cv_video.py avec l’artefact NanoDet vérifié et une vidéo autoris�
 Les étapes, limites et preuves figurent dans cv-pilot.md, gpu-environment.md et finalisation-matrice.md. Le corpus de validation externe, les flux caméra et l’orchestration de tâches partagée restent à réaliser.
 
 La route GET /api/ml/status lance ml/lab_status.py sans site-packages. L’annotation, l’entraînement et la prédiction continuent d’utiliser ml/engine.py. Le contrat de métadonnées est partagé et vérifié dans tests/test_lab_status.py.
+
+Guide de soutenance — Les fichiers docs/EduMind-AI-Guide.pdf et .docx présentent le parcours local, NanoDet et les quatre modèles du benchmark OEP. Les liens figurent dans le README. Aucun changement des résultats expérimentaux.

@@ -182,3 +182,5 @@ ONNX Runtime GPU fonctionne dans le venv autorisé. Le profil de 60 inférences 
 Une archive Windows avec installateur PowerShell est produite à partir de Git. La première recette a démarré une version extraite avec un dossier SQLite temporaire externe. Le [guide Windows](docs/windows-installation.md) décrit le démarrage, le premier compte, la restauration et le rollback.
 
 La vérification depuis une installation neuve a conduit à séparer la lecture des métadonnées ML des bibliothèques d’entraînement. Le premier état du laboratoire fonctionne avec la bibliothèque standard de Python, même lorsqu’aucun modèle n’est prêt.
+
+Guide de soutenance — Les fichiers docs/EduMind-AI-Guide.pdf et .docx présentent le parcours local, NanoDet et les quatre modèles du benchmark OEP. Les liens figurent dans le README. Aucun changement des résultats expérimentaux.

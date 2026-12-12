@@ -1,5 +1,7 @@
 # EduMind AI
 
+**Guide du projet et des modèles** · [Lire le PDF](docs/EduMind-AI-Guide.pdf) · [Télécharger le document Word](docs/EduMind-AI-Guide.docx)
+
 **Prototype intelligent de surveillance des examens et de gestion des salles.**
 
 ExamWatch assiste le surveillant en signalant des événements expérimentaux à vérifier. Une prédiction ne constitue jamais une preuve de fraude.
