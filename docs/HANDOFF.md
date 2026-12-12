@@ -1,5 +1,7 @@
 # Reprise du développement
 
+Le guide Vercel décrit le profil HTTPS à origines explicites et la préparation des fichiers statiques. L’API demeure en boucle locale. Il faut un domaine Vercel et un tunnel HTTPS connecté avant la recette distante.
+
 Le profil Windows ML utilise le contrôle d’import de ml/check_runtime.py après pip check. Le blocage local de scikit-learn 1.10.0 est documenté dans windows-installation.md. Le profil métier et l’assistant de premier compte restent utilisables sans le laboratoire.
 
 Les invitations sont émises par un super administrateur présent dans l’installation. Les codes, associés à un identifiant et à un rôle non privilégié, expirent après 24 heures. La base conserve leur empreinte et l’activation crée le compte dans la transaction qui consomme le code. Les tests unitaires et Chrome couvrent l’émission, l’activation et le contrôle du rôle.

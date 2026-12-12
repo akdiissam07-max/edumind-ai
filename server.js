@@ -19,6 +19,7 @@ const {createCvQueue}=require('./cv-queue');
 const {createCvBridge}=require('./cv-bridge');
 const {createCvReview,validateCapture}=require('./cv-review');
 const {parseStudentCsv}=require('./student-csv');
+const {parseHttpsOrigin}=require('./deployment/origins');
 const certFile=process.env.EXAMWATCH_TLS_CERT;
 const keyFile=process.env.EXAMWATCH_TLS_KEY;
 if (Boolean(certFile)!==Boolean(keyFile) ||
@@ -28,7 +29,18 @@ if (Boolean(certFile)!==Boolean(keyFile) ||
 const tls=certFile?{cert:fs.readFileSync(certFile),key:fs.readFileSync(keyFile),minVersion:'TLSv1.2'}:null;
 const protocol=tls?'https':'http';
 const serverOptions={requestTimeout:30000,headersTimeout:10000,maxHeaderSize:16384};
-const dataDir=process.env.EXAMWATCH_DATA_DIR||path.join(__dirname,'data');
+const defaultDataDir=path.join(__dirname,'data');
+const publicOrigin=process.env.EXAMWATCH_PUBLIC_ORIGIN
+ ? parseHttpsOrigin(process.env.EXAMWATCH_PUBLIC_ORIGIN, 'EXAMWATCH_PUBLIC_ORIGIN')
+ : null;
+const proxyOrigin=publicOrigin
+ ? parseHttpsOrigin(process.env.EXAMWATCH_PROXY_ORIGIN, 'EXAMWATCH_PROXY_ORIGIN')
+ : null;
+const dataDir=process.env.EXAMWATCH_DATA_DIR||defaultDataDir;
+const comparablePath=value=>process.platform==='win32'?path.resolve(value).toLowerCase():path.resolve(value);
+if(publicOrigin&&(!path.isAbsolute(dataDir)||comparablePath(dataDir)===comparablePath(defaultDataDir))){
+ throw Error('Le mode Vercel exige un dossier EXAMWATCH_DATA_DIR absolu et distinct de la base locale.');
+}
 fs.mkdirSync(dataDir,{recursive:true});
 const db=new DatabaseSync(path.join(dataDir,'examwatch.sqlite'));
 db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000');
@@ -57,7 +69,7 @@ db.exec(`
     ).get('demo_seed_initialized');
 
     if (!initialized) {
-        if (!legacySchema) {
+        if (!legacySchema && !publicOrigin) {
             const insertRoom = db.prepare(
                 'INSERT INTO rooms(name,capacity,camera) VALUES(?,?,?)'
             );
@@ -149,7 +161,7 @@ function cvJob(account, id) {
  if(!job || !hasExamScope(account,'/api/cv/jobs',job))throw new PublicHttpError(404,'Lot vidéo introuvable.');
  return job;
 }
-const sessionCookie=(token,maxAge)=>cookie(token,maxAge,Boolean(tls));
+const sessionCookie=(token,maxAge)=>cookie(token,maxAge,Boolean(tls||publicOrigin));
 function reserveMl(res,account,op) {
  const retry=mlQuota.take(account.id,op);
  if(retry){
@@ -163,8 +175,10 @@ async function handle(req,res){
  try{
  const url=new URL(req.url,'http://localhost');
  const route=url.pathname;
- const host=req.headers.host || '';
- if (!/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(host)) return send(res,400,{error:'Hôte invalide'});
+ const host=(req.headers.host||'').toLowerCase();
+ const localHost=/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(host);
+ if(!localHost&&host!==publicOrigin?.host&&host!==proxyOrigin?.host)return send(res,400,{error:'Hôte invalide'});
+ const expectedOrigin=publicOrigin?.origin??`${protocol}://${host}`;
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Referrer-Policy','no-referrer');
  res.setHeader('Permissions-Policy','camera=(self), microphone=(), geolocation=()');
@@ -179,7 +193,7 @@ async function handle(req,res){
   if (!anonymousRoute && !account) return send(res,401,denied);
   if (!anonymousRoute && !knownRoute(req.method,route)) return send(res,404,{error:'Route inconnue'});
   if (!anonymousRoute && !permits(account.role,req.method,route)) return send(res,403,forbidden);
-  if (req.method==='POST' && req.headers.origin!==`${protocol}://${host}`) return send(res,400,{error:'Origine non autorisée'});
+  if (req.method==='POST' && req.headers.origin!==expectedOrigin) return send(res,400,{error:'Origine non autorisée'});
   if (req.method==='GET' && route==='/api/auth/me') return send(res,200,account);
  }
 
